@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1036">
+<title>Draw Your Fighter – Bounce Brawl</title>
+<link rel="icon" href="favicon-48.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<style>
+:root{--bg:#1a1036;--card:#26184d;--card2:#331f66;--line:#4a3590;--ink:#fff;--muted:#c3b5f0;--y:#ffd54f;--pink:#ff4fa3;--green:#2fd25a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle at 50% -20%,#3b2390,#1a1036 60%) fixed;color:var(--ink);font:17px/1.45 Fredoka,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(30px + env(safe-area-inset-bottom,0px))}
+.logo{font:700 34px/1 Fredoka;text-align:center;margin:6px 0 4px;letter-spacing:.5px;text-shadow:0 4px 0 #0e0820}
+.logo span{color:var(--y)}
+.sub{text-align:center;color:var(--muted);margin:0 0 10px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;margin:14px 0}
+h2{font:700 22px Fredoka;margin:0 0 8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:10px 18px;border-radius:14px;border:0;font:700 18px Fredoka;cursor:pointer;color:#2a1a00;background:var(--y);box-shadow:0 4px 0 #b8901c;text-decoration:none}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b8901c}
+.btn.pink{background:var(--pink);color:#fff;box-shadow:0 4px 0 #a52a68}
+.btn.alt{background:var(--card2);color:#fff;box-shadow:0 4px 0 #120a28;border:2px solid var(--line)}
+.btn.full{width:100%}.btn:disabled{opacity:.5}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input{font:600 18px Fredoka;color:#fff;background:#120a28;border:2px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;text-transform:uppercase}
+input.norm{text-transform:none}
+label.f{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:15px}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.stage{background:linear-gradient(#6fc3ff,#bfe7ff 70%,#7ccf5a 70%,#5bb043);border-radius:14px;height:260px;position:relative;overflow:hidden}
+.stage canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.type{background:var(--card2);border:3px solid transparent;border-radius:14px;padding:10px;color:#fff;text-align:left;font:600 15px Fredoka;cursor:pointer;min-height:70px}
+.type b{display:block;font-size:17px}.type small{color:var(--muted)}
+.type.on{border-color:var(--y);background:#3f2780}
+.muted{color:var(--muted)}.small{font-size:14px}
+.cut{background:repeating-conic-gradient(#2c1d58 0 25%,#241748 0 50%) 0 0/20px 20px;border-radius:14px;text-align:center;padding:10px}
+.cut img{max-width:100%;max-height:260px}
+input[type=range]{padding:0;accent-color:var(--y);text-transform:none}
+.mine{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.mine:first-of-type{border-top:0}
+.mine canvas{width:70px;height:70px;background:#120a28;border-radius:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--y);color:#2a1a00;font-weight:700;padding:10px 16px;border-radius:12px;z-index:50;max-width:90vw}
+.busy{display:flex;gap:10px;align-items:center;font-weight:600}
+.spin{width:22px;height:22px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--y);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<input type="file" id="inCam" accept="image/*" capture="environment" class="hide">
+<input type="file" id="inGal" accept="image/*" class="hide">
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
+const SUPA = 'https://uqwlmegbelyqtbegxqlz.supabase.co', SKEY = 'sb_publishable_i9u1iKQYfijrIQ60f0bgXQ_4TQsIOV1';
+async function rpc(fn, args) { const r = await fetch(`${SUPA}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SKEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) }); if (!r.ok) throw new Error('Saving failed (' + r.status + ') – check your signal.'); return r.json(); }
+let MINE = {}; try { MINE = JSON.parse(localStorage.getItem('brawl_my_customs')) || {}; } catch (e) {}
+const saveMine = () => { try { localStorage.setItem('brawl_my_customs', JSON.stringify(MINE)); } catch (e) {} };
+
+/* fighter types = an existing fighter's moves and weight. h = how tall the drawing is in the game's art */
+const TYPES = {
+  pip: { label: 'All-rounder', move: 'Spring Rocket', h: 155, col: '#e53935' },
+  boulder: { label: 'Big & strong', move: 'Quake Slam', h: 200, col: '#ef7d1a' },
+  bonk: { label: 'Bouncy bruiser', move: 'Belly Bounce', h: 200, col: '#5c7cc4' },
+  frostbite: { label: 'Slippery & quick', move: 'Ice Slide', h: 145, col: '#26a69a' },
+};
+
+/* Gemini key: shared with James's other apps on this phone */
+function geminiKey() {
+  for (const [k, f] of [['snaptap_set', o => o.key], ['flipcheck_v1', o => o.set && o.set.key], ['pap_state', o => o.set && o.set.key]]) { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); const v = o && f(o); if (v) return v; } catch (e) {} }
+  try { return localStorage.getItem('ss_key') || ''; } catch (e) { return ''; }
+}
+async function askGemini(b64) {
+  const key = geminiKey(); if (!key) return null;
+  for (const model of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: b64 } }, { text: `A child drew this character to fight in a cartoon party game. Be kind and fun.
+Give: "name" (a fun fighter name, ONE word, max 10 letters, based on what it looks like), "type" (pick the best fit: "pip" all-rounder, "boulder" big and strong, "bonk" bouncy and round, "frostbite" small, slippery or icy), "faces" ("left" or "right" – which way the character is looking or walking; "right" if facing the front), "colour" (its main colour as a hex code), "cheer" (one short excited line about the drawing for the child, max 12 words).
+JSON only: {"name":"","type":"","faces":"","colour":"","cheer":""}` }] }], generationConfig: { temperature: 0.8, responseMimeType: 'application/json' } }) });
+      if (!r.ok) { if (r.status === 404 || r.status === 400) continue; return null; }
+      const d = await r.json(); const t = (d.candidates[0].content.parts || []).filter(p => !p.thought).map(p => p.text).join('');
+      return JSON.parse(t.replace(/^```(json)?|```$/g, ''));
+    } catch (e) { }
+  }
+  return null;
+}
+
+/* ---------- 1. cut the drawing out of the paper ---------- */
+function loadImg(file) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error("Couldn't open that photo")); im.src = URL.createObjectURL(file); }); }
+function cutOut(img, strength) {
+  const max = 900, s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.round(img.naturalWidth * s), H = Math.round(img.naturalHeight * s);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data;
+  // paper colour per 24px cell (bright end of each cell), smoothed – copes with shadows across the page
+  const C = 24, cw = Math.ceil(W / C), ch = Math.ceil(H / C), bg = new Float32Array(cw * ch * 3);
+  for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) {
+    const lum = []; for (let y = cy * C; y < Math.min(H, (cy + 1) * C); y += 2) for (let x = cx * C; x < Math.min(W, (cx + 1) * C); x += 2) { const p = (y * W + x) * 4; lum.push([d[p] + d[p + 1] + d[p + 2], p]); }
+    lum.sort((a, b) => a[0] - b[0]); const pick = lum.slice(Math.floor(lum.length * .7), Math.floor(lum.length * .9) + 1); let r = 0, gg = 0, b = 0; pick.forEach(([, p]) => { r += d[p]; gg += d[p + 1]; b += d[p + 2]; });
+    const i = (cy * cw + cx) * 3, n = pick.length || 1; bg[i] = r / n; bg[i + 1] = gg / n; bg[i + 2] = b / n;
+  }
+  // smooth the paper map (cells covered by the drawing borrow from brighter neighbours)
+  const bg2 = bg.slice();
+  for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { let best = -1, bi = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= cw || y >= ch) continue; const i = (y * cw + x) * 3, L = bg[i] + bg[i + 1] + bg[i + 2]; if (L > best) { best = L; bi = i; } } const o = (cy * cw + cx) * 3; for (let k = 0; k < 3; k++) bg2[o + k] = (bg[o + k] + bg[bi + k]) / 2; }
+  const T = 30 + (100 - strength) * 0.9; const mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const fx = Math.min(cw - 1.001, Math.max(0, x / C - .5)), fy = Math.min(ch - 1.001, Math.max(0, y / C - .5)), x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0, x1 = Math.min(cw - 1, x0 + 1), y1 = Math.min(ch - 1, y0 + 1);
+    const p = (y * W + x) * 4; let dist = 0;
+    for (let k = 0; k < 3; k++) { const v = (bg2[(y0 * cw + x0) * 3 + k] * (1 - ax) + bg2[(y0 * cw + x1) * 3 + k] * ax) * (1 - ay) + (bg2[(y1 * cw + x0) * 3 + k] * (1 - ax) + bg2[(y1 * cw + x1) * 3 + k] * ax) * ay; dist += (d[p + k] - v) ** 2; }
+    const mx = Math.max(d[p], d[p + 1], d[p + 2]), mn = Math.min(d[p], d[p + 1], d[p + 2]);
+    if (Math.sqrt(dist) > T || (mx - mn > 70 && Math.sqrt(dist) > T * .55)) mask[y * W + x] = 1;
+  }
+  // keep the real drawing, drop specks
+  const lab = new Int32Array(W * H), sizes = [0]; let nl = 0; const st = [];
+  for (let i = 0; i < W * H; i++) if (mask[i] && !lab[i]) { nl++; let n = 0; st.push(i); lab[i] = nl; while (st.length) { const j = st.pop(); n++; const x = j % W, y = (j / W) | 0; for (const k of [j - 1, j + 1, j - W, j + W]) { if (k < 0 || k >= W * H) continue; if ((k === j - 1 && x === 0) || (k === j + 1 && x === W - 1)) continue; if (mask[k] && !lab[k]) { lab[k] = nl; st.push(k); } } } sizes.push(n); }
+  const big = Math.max(...sizes); const keep = sizes.map(n => n >= Math.max(80, big * .006));
+  for (let i = 0; i < W * H; i++) mask[i] = mask[i] && keep[lab[i]] ? 1 : 0;
+  // fill the inside of outlines (an uncoloured body stays solid)
+  const out = new Uint8Array(W * H); for (let x = 0; x < W; x++) { st.push(x, (H - 1) * W + x); } for (let y = 0; y < H; y++) { st.push(y * W, y * W + W - 1); }
+  while (st.length) { const j = st.pop(); if (out[j] || mask[j]) continue; out[j] = 1; const x = j % W; if (x > 0) st.push(j - 1); if (x < W - 1) st.push(j + 1); if (j >= W) st.push(j - W); if (j < W * H - W) st.push(j + W); }
+  let bx0 = W, by0 = H, bx1 = 0, by1 = 0, cnt = 0;
+  for (let i = 0; i < W * H; i++) { if (!out[i]) { mask[i] = 1; cnt++; const x = i % W, y = (i / W) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } }
+  if (cnt < 400 || (bx1 - bx0) > W * .98 && (by1 - by0) > H * .98) return null;
+  // sticker edge: white border then a dark line, so it shows up on any arena
+  const pad = 12, cw2 = bx1 - bx0 + 1 + pad * 2, chh = by1 - by0 + 1 + pad * 2;
+  const m2 = new Uint8Array(cw2 * chh); for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (mask[y * W + x]) m2[(y - by0 + pad) * cw2 + (x - bx0 + pad)] = 1;
+  const dil = (m, r) => { let a = m; for (let k = 0; k < r; k++) { const b = a.slice(); for (let y = 1; y < chh - 1; y++) for (let x = 1; x < cw2 - 1; x++) { const i = y * cw2 + x; if (!a[i] && (a[i - 1] || a[i + 1] || a[i - cw2] || a[i + cw2])) b[i] = 1; } a = b; } return a; };
+  const ring = dil(m2, 5), line = dil(ring, 3);
+  const oc = document.createElement('canvas'); oc.width = cw2; oc.height = chh; const og = oc.getContext('2d'); const od = og.createImageData(cw2, chh);
+  for (let y = 0; y < chh; y++) for (let x = 0; x < cw2; x++) { const i = y * cw2 + x, o = i * 4; if (m2[i]) { const p = ((y - pad + by0) * W + (x - pad + bx0)) * 4; od.data[o] = d[p]; od.data[o + 1] = d[p + 1]; od.data[o + 2] = d[p + 2]; od.data[o + 3] = 255; } else if (ring[i]) { od.data[o] = od.data[o + 1] = od.data[o + 2] = 255; od.data[o + 3] = 255; } else if (line[i]) { od.data[o] = 26; od.data[o + 1] = 16; od.data[o + 2] = 54; od.data[o + 3] = 255; } }
+  og.putImageData(od, 0, 0);
+  return oc;
+}
+
+/* ---------- 2. turn the cut-out into an animated sprite sheet the game understands ---------- */
+function flipCanvas(c) { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const g = o.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; }
+function makeSheet(fig, targetH) {
+  const fw = Math.min(fig.width * targetH / fig.height, targetH * 1.7), fh = fig.height * fw / fig.width;
+  const tinted = document.createElement('canvas'); tinted.width = fig.width; tinted.height = fig.height; const tg = tinted.getContext('2d'); tg.drawImage(fig, 0, 0); tg.globalCompositeOperation = 'source-atop'; tg.fillStyle = 'rgba(255,40,40,.4)'; tg.fillRect(0, 0, fig.width, fig.height);
+  const P = { idle: { r: 0, sx: 1, sy: 1 }, run: { r: 8, sx: 1.03, sy: .97 }, jump: { r: -5, sx: .92, sy: 1.08 }, punch: { r: 14, sx: 1.08, sy: .96, fx: 'punch' }, dash: { r: 22, sx: 1.16, sy: .88, fx: 'speed' }, slam: { r: 36, sx: 1.04, sy: .96, fx: 'slam' }, hurt: { r: -18, sx: .95, sy: 1.03, tint: 1, fx: 'stars' }, win: { r: 0, sx: 1.06, sy: 1.06, fx: 'sparkle' } };
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P['run' + i] = { r: 7 + 5 * Math.sin(a), sx: 1 + .035 * Math.cos(2 * a), sy: 1 - .035 * Math.cos(2 * a), lift: 9 * Math.abs(Math.sin(a)) }; }
+  const frames = [];
+  for (const [name, p] of Object.entries(P)) {
+    const CW = Math.ceil((fw + fh) * 1.35), CH = Math.ceil(fh * 1.6 + 40), c = document.createElement('canvas'); c.width = CW; c.height = CH; const g = c.getContext('2d');
+    const fx = CW / 2, fy = CH - 20;
+    g.save(); g.translate(fx, fy - (p.lift || 0)); g.rotate(p.r * Math.PI / 180); g.scale(p.sx, p.sy); g.drawImage(p.tint ? tinted : fig, -fw / 2, -fh, fw, fh); g.restore();
+    g.lineCap = 'round';
+    if (p.fx === 'speed') { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 7; for (let k = 0; k < 3; k++) { const y = fy - fh * (.25 + k * .22); g.beginPath(); g.moveTo(fx - fw * .55 - 10, y); g.lineTo(fx - fw * .55 - 60 - k * 12, y); g.stroke(); } }
+    if (p.fx === 'punch') { g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 8; g.beginPath(); g.arc(fx + fw * .35, fy - fh * .55, fh * .32, -0.9, 0.9); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(fx + fw * .35, fy - fh * .55, fh * .22, -0.7, 0.7); g.stroke(); }
+    if (p.fx === 'slam') { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 7; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(fx + k * fw * .3, fy - fh * 1.05); g.lineTo(fx + k * fw * .3, fy - fh * 1.05 - 40); g.stroke(); } }
+    if (p.fx === 'stars' || p.fx === 'sparkle') { g.fillStyle = p.fx === 'stars' ? '#ffd54f' : '#fff59d'; for (let k = 0; k < 3; k++) { const x = fx + (k - 1) * fw * .35, y = fy - fh * 1.08 - (k % 2) * 16; g.beginPath(); for (let q = 0; q < 10; q++) { const rr = q % 2 ? 7 : 16, a = q * Math.PI / 5 - Math.PI / 2; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); g.fill(); } }
+    // crop to what was drawn
+    const dd = g.getImageData(0, 0, CW, CH).data; let x0 = CW, y0 = CH, x1 = 0, y1 = 0;
+    for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (dd[(y * CW + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    frames.push({ name, c, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1, ax: Math.round(fx - x0), ay: Math.round(fy - y0) });
+  }
+  const SW = frames.reduce((a, f) => a + f.w + 4, 0), SH = Math.max(...frames.map(f => f.h));
+  const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const sg = sheet.getContext('2d'); const meta = {}; let x = 0;
+  frames.forEach(f => { sg.drawImage(f.c, f.x0, f.y0, f.w, f.h, x, 0, f.w, f.h); meta[f.name] = [x, f.w, f.h, f.ax, f.ay]; x += f.w + 4; });
+  return { sheet, meta };
+}
+function sheetURL(sheet) { let u = sheet.toDataURL('image/webp', .86); if (!u.startsWith('data:image/webp') || u.length > 1400000) u = sheet.toDataURL('image/png'); return u; }
+
+/* ---------- screens ---------- */
+let D = null; // {fig, figFlip, flip, strength, img, name, artist, type, col, cheer}
+let anim = null;
+function home() {
+  stopAnim();
+  $('#main').innerHTML = `<div class="logo">DRAW YOUR <span>FIGHTER!</span></div><p class="sub">for Bounce Brawl</p>
+  <div class="card"><h2>1. Draw a character</h2><p class="muted" style="margin:0 0 10px">On white paper, with thick felt tips or crayons. Colour it in – bold colours work best. Arms, legs, tails, anything goes!</p>
+    <h2>2. Take a photo of it</h2><p class="muted" style="margin:0 0 12px">Fill the photo with the paper, in good light, without shadows.</p>
+    <div class="btns"><button class="btn" id="bCam">📷 Photo</button><button class="btn alt" id="bGal">🖼️ Gallery</button></div></div>
+  <div class="card" id="mineCard"><h2>Fighters in the game</h2><div class="busy muted"><span class="spin"></span>Loading…</div></div>
+  <a class="btn pink full" href="brawl.html">🥊 Play Bounce Brawl</a>`;
+  $('#bCam').onclick = () => $('#inCam').click(); $('#bGal').onclick = () => $('#inGal').click();
+  listMine();
+}
+async function listMine() {
+  let list = []; try { list = await rpc('bc_list'); } catch (e) { $('#mineCard').innerHTML = `<h2>Fighters in the game</h2><p class="muted">Couldn't load them – check your signal.</p>`; return; }
+  if (!list.length) { $('#mineCard').innerHTML = `<h2>Fighters in the game</h2><p class="muted">No drawn fighters yet – be the first!</p>`; return; }
+  $('#mineCard').innerHTML = `<h2>Fighters in the game</h2><p class="muted small" style="margin:0 0 6px">The newest 12 drawn fighters appear in the game.</p>` + list.map(c => `<div class="mine"><canvas width="140" height="140" data-id="${c.id}"></canvas><div><b>${esc(c.name)}</b><div class="small muted">${esc(TYPES[c.template] ? TYPES[c.template].label : '')}${c.artist ? ' · by ' + esc(c.artist) : ''}</div></div>${MINE[c.id] ? `<button class="btn alt" style="min-height:42px;font-size:15px;padding:6px 12px" data-del="${c.id}">Remove</button>` : '<span></span>'}</div>`).join('');
+  list.forEach(c => { const cv = document.querySelector(`canvas[data-id="${c.id}"]`), im = new Image(); im.onload = () => { const m = c.meta.idle, g = cv.getContext('2d'), s = Math.min(130 / m[1], 130 / m[2]); g.drawImage(im, m[0], 0, m[1], m[2], (140 - m[1] * s) / 2, 140 - m[2] * s - 5, m[1] * s, m[2] * s); }; im.src = c.sheet; });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; } try { await rpc('bc_hide', { p_id: b.dataset.del, p_token: MINE[b.dataset.del] }); delete MINE[b.dataset.del]; saveMine(); toast('Removed'); listMine(); } catch (e) { toast(e.message); } });
+}
+async function newPhoto(file) {
+  let img; try { img = await loadImg(file); } catch (e) { toast(e.message); return; }
+  D = { img, strength: 55, flip: false, name: '', artist: localStorage.getItem('brawl_artist') || '', type: 'pip', col: '#e53935', cheer: '' };
+  $('#main').innerHTML = `<div class="card"><div class="busy"><span class="spin"></span>Cutting out your drawing…</div></div>`;
+  await new Promise(r => setTimeout(r, 30));
+  D.fig = cutOut(img, D.strength);
+  if (!D.fig) { $('#main').innerHTML = `<div class="card"><h2>Hmm, I couldn't find the drawing</h2><p class="muted">Try again with the paper filling the photo, in good light, and the drawing in bold colours.</p><button class="btn full" id="bBack">Try again</button></div>`; $('#bBack').onclick = home; return; }
+  edit();
+  // ask Gemini for a name and type in the background (if a key is on this phone)
+  const small = document.createElement('canvas'); const s = Math.min(1, 640 / Math.max(D.fig.width, D.fig.height)); small.width = D.fig.width * s; small.height = D.fig.height * s; const sg = small.getContext('2d'); sg.fillStyle = '#fff'; sg.fillRect(0, 0, small.width, small.height); sg.drawImage(D.fig, 0, 0, small.width, small.height);
+  const r = await askGemini(small.toDataURL('image/jpeg', .85).split(',')[1]);
+  if (r && D) { if (!D.name && r.name) D.name = String(r.name).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10); if (TYPES[r.type]) D.type = r.type; if (/^#[0-9a-f]{6}$/i.test(r.colour || '')) D.col = r.colour; if (r.faces === 'left') D.flip = true; D.cheer = r.cheer || ''; if ($('#fName')) edit(); }
+}
+function edit() {
+  const t = TYPES[D.type];
+  $('#main').innerHTML = `<div class="logo" style="font-size:28px">YOUR <span>FIGHTER</span></div>
+  ${D.cheer ? `<p class="sub">${esc(D.cheer)}</p>` : ''}
+  <div class="stage"><canvas id="prev" width="640" height="520"></canvas></div>
+  <div class="btns" style="margin-top:10px"><button class="btn alt" id="bFlip">↔️ Turn round</button><button class="btn alt" id="bPose">🥊 Next move</button></div>
+  <div class="card"><label class="f">Fighter name<input id="fName" maxlength="10" value="${esc(D.name)}" placeholder="e.g. ZAPPO"></label>
+    <label class="f" style="margin-top:10px">Drawn by (optional)<input id="fArtist" class="norm" maxlength="20" value="${esc(D.artist)}" placeholder="e.g. Harry"></label></div>
+  <div class="card"><h2>What kind of fighter?</h2><div class="types">${Object.entries(TYPES).map(([k, v]) => `<button class="type ${k === D.type ? 'on' : ''}" data-t="${k}"><b>${v.label}</b><small>Special: ${v.move}</small></button>`).join('')}</div></div>
+  <div class="card"><h2>Cut-out</h2><div class="cut"><img id="cutImg" alt=""></div>
+    <label class="f" style="margin-top:10px">If bits are missing, slide right. If paper is showing, slide left.<input type="range" min="0" max="100" id="fStr" value="${D.strength}"></label></div>
+  <button class="btn full" id="bSave">⭐ Add to Bounce Brawl</button>
+  <button class="btn alt full" style="margin-top:10px" id="bAgain">📷 Use a different photo</button>`;
+  const fig = () => D.flip ? flipCanvas(D.fig) : D.fig;
+  $('#cutImg').src = fig().toDataURL();
+  D.sh = makeSheet(fig(), t.h); startAnim();
+  $('#bFlip').onclick = () => { D.flip = !D.flip; edit(); };
+  $('#bPose').onclick = () => { anim.pose = (anim.pose + 1) % 8; };
+  $('#fName').oninput = e => D.name = e.target.value.toUpperCase();
+  $('#fArtist').oninput = e => D.artist = e.target.value;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { D.type = b.dataset.t; edit(); });
+  $('#fStr').onchange = e => { D.strength = +e.target.value; const f = cutOut(D.img, D.strength); if (f) { D.fig = f; edit(); } else toast("Couldn't find the drawing at that setting"); };
+  $('#bAgain').onclick = home;
+  $('#bSave').onclick = save;
+}
+function startAnim() {
+  stopAnim(); const cv = $('#prev'); if (!cv) return; const g = cv.getContext('2d'); const im = D.sh.sheet, M = D.sh.meta;
+  const seq = [['idle'], ['run0', 'run1', 'run2', 'run3', 'run4', 'run5'], ['jump'], ['punch'], ['dash'], ['slam'], ['hurt'], ['win']];
+  anim = { pose: 1, t0: performance.now(), raf: 0 };
+  const loop = now => { const t = Math.max(0, now - anim.t0) / 1000; g.clearRect(0, 0, cv.width, cv.height); const frames = seq[anim.pose]; const f = frames[Math.floor(t * 12) % frames.length], m = M[f];
+    const sc = Math.min(1.6, 300 / Math.max(m[2], 1)), gy = cv.height * .7 + 6, bob = anim.pose === 0 ? Math.sin(t * 5) * 3 : 0;
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(cv.width / 2, gy, 70, 12, 0, 0, Math.PI * 2); g.fill();
+    g.drawImage(im, m[0], 0, m[1], m[2], cv.width / 2 - m[3] * sc, gy - m[4] * sc + bob, m[1] * sc, m[2] * sc);
+    g.fillStyle = '#1a1036'; g.font = '700 30px Fredoka'; g.textAlign = 'center'; g.fillText(['IDLE', 'RUN', 'JUMP', 'PUNCH', 'DASH', 'SLAM', 'OUCH!', 'WIN!'][anim.pose], cv.width / 2, 44);
+    anim.raf = requestAnimationFrame(loop); };
+  anim.raf = requestAnimationFrame(loop);
+}
+function stopAnim() { if (anim) cancelAnimationFrame(anim.raf); anim = null; }
+async function save() {
+  const name = (D.name || '').trim(); if (!name) { toast('Give your fighter a name'); $('#fName').focus(); return; }
+  const b = $('#bSave'); b.disabled = true; b.textContent = 'Adding…';
+  try {
+    const url = sheetURL(D.sh.sheet);
+    const th = document.createElement('canvas'); const s = Math.min(1, 300 / Math.max(D.fig.width, D.fig.height)); th.width = D.fig.width * s; th.height = D.fig.height * s; th.getContext('2d').drawImage(D.flip ? flipCanvas(D.fig) : D.fig, 0, 0, th.width, th.height);
+    const r = await rpc('bc_add', { p_name: name, p_artist: (D.artist || '').trim(), p_template: D.type, p_col: D.col || TYPES[D.type].col, p_sheet: url, p_meta: D.sh.meta, p_drawing: th.toDataURL('image/webp', .8) });
+    MINE[r.id] = r.token; saveMine(); try { localStorage.setItem('brawl_artist', (D.artist || '').trim()); } catch (e) {}
+    stopAnim();
+    $('#main').innerHTML = `<div class="logo">${esc(name)} <span>IS READY!</span></div>
+      <div class="card" style="text-align:center"><img src="${D.sh.sheet.toDataURL()}" alt="" style="display:none"><canvas id="prev" width="640" height="520" style="width:100%;border-radius:14px;background:linear-gradient(#6fc3ff,#bfe7ff 70%,#7ccf5a 70%)"></canvas>
+      <p>Open Bounce Brawl and pick <b>${esc(name)}</b> from the fighters. It's on every phone and TV that opens the game from now on.</p></div>
+      <a class="btn pink full" href="brawl.html">🥊 Play now</a><button class="btn alt full" style="margin-top:10px" id="bMore">🎨 Draw another</button>`;
+    startAnim(); anim.pose = 7; $('#bMore').onclick = () => { D = null; home(); };
+  } catch (e) { toast(e.message); b.disabled = false; b.textContent = '⭐ Add to Bounce Brawl'; }
+}
+const onPick = fn => e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) fn(f); };
+$('#inCam').onchange = onPick(newPhoto); $('#inGal').onchange = onPick(newPhoto);
+home();
+window.__FM = { get D() { return D; }, makeSheet, cutOut };
+}
+</script>
+</body>
+</html>

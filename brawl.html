@@ -63,6 +63,7 @@ window.__errs = 0; window.addEventListener('error', function (e) {
   h2{margin:0 0 10px;font-size:26px}
   h3{margin:9px 0 5px;font-size:17px;opacity:.85}
   .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  #fgrid{max-height:min(64vh,560px);overflow-y:auto;padding:2px 4px 2px 0}
   .fcard{position:relative;border-radius:18px;border:4px solid #ffffff33;background:linear-gradient(#ffffff22,#ffffff08);padding:6px 6px 8px;text-align:center;cursor:pointer;min-height:120px}
   .fcard canvas{width:100%;height:96px;object-fit:contain;display:block}
   .fcard b{display:block;font-size:19px;letter-spacing:.04em}
@@ -166,6 +167,7 @@ window.__errs = 0; window.addEventListener('error', function (e) {
       <button class="bb" id="mArcade" style="background:#4fc3f7;color:#0b2a4a">🏆 Arcade – beat them all</button>
       <button class="bb pink" id="mParty">📺 Party on the TV (phones)</button>
       <button class="bb alt" id="mCode">🔑 Join with a code</button>
+      <a class="bb alt" id="mDraw" href="fighter-maker.html" style="text-decoration:none;display:block;text-align:center">🎨 Draw your own fighter</a>
       <button class="bb alt" id="mHelp">❓ How to play</button>
     </div>
   </div>
@@ -332,6 +334,24 @@ const FIGHTERS = {
                punch: { dmg: 7, reach: 62, base: 250, grow: 7.2, ang: 38, s: .06, a: .10, e: .14 }, sp: 'ice', spName: 'Ice Slide' },
 };
 const FKEYS = Object.keys(FIGHTERS);
+const BUILTIN = FKEYS.slice();
+// Drawn fighters made in fighter-maker.html: each copies a built-in fighter's moves and brings its own sprite sheet
+async function loadCustoms() {
+  if (QS.get('nocustom')) return;
+  try {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(SUPA_URL + '/rest/v1/rpc/bc_list', { method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: '{}', signal: ctl.signal });
+    clearTimeout(tm); if (!r.ok) return;
+    const list = await r.json();
+    await Promise.all((list || []).slice(0, 12).reverse().map(c => new Promise(ok => {
+      const t = FIGHTERS[c.template]; if (!t || !c.meta || !c.meta.idle || !/^data:image\//.test(c.sheet || '')) return ok();
+      const k = 'c_' + String(c.id).replace(/-/g, '').slice(0, 10), im = new Image();
+      im.onload = () => { FIGHTERS[k] = Object.assign({}, t, { name: String(c.name || 'DOODLE').toUpperCase().slice(0, 10), role: c.artist ? 'Drawn by ' + c.artist : 'Drawn fighter', col: c.col || t.col, custom: true });
+        META[k] = c.meta; SheetImg[k] = im; FKEYS.push(k); ok(); };
+      im.onerror = () => ok(); im.src = c.sheet;
+    })));
+  } catch (e) {}
+}
 const SLOT_COL = ['#ff3b3b', '#2f8cff', '#2fd25a', '#ffc21a', '#ffffff'];
 const SLOT_HEX = [0xff3b3b, 0x2f8cff, 0x2fd25a, 0xffc21a, 0xffffff];
 const PHYS = { g: 2300, maxFall: 1150, fastFall: 1500, groundAcc: 3200, iceAcc: 500, airAcc: 1800, drag: 0.4 };
@@ -747,7 +767,7 @@ function startFightUI() { App.screen = 'fight'; App.phase = 'fight'; hideScreens
 const Arcade = {
   run: null,
   start(f, diff) {
-    const others = FKEYS.filter(k => k !== f).sort(() => Math.random() - 0.5);
+    const others = BUILTIN.filter(k => k !== f).sort(() => Math.random() - 0.5).slice(0, 5);
     const ramp = { easy: ['easy', 'easy', 'easy', 'normal', 'normal'], normal: ['easy', 'normal', 'normal', 'normal', 'hard'], hard: ['normal', 'hard', 'hard', 'hard', 'hard'] }[diff] || ['normal', 'normal', 'normal', 'normal', 'normal'];
     this.run = { f, diff, stage: 0, lives: 4, score: 0, t0: Date.now(), continues: 0,
       stages: others.map((o, i) => ({ type: 'fighter', f: o, arena: pick(AKEYS), skill: ramp[i], lives: i < 2 ? 1 : 2 })).concat(BOSSES.map((b, i) => ({ type: 'boss', boss: i }))) };
@@ -1235,7 +1255,7 @@ const Scenes = {
 class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
-    FKEYS.forEach(f => this.load.image(f, artUrl(f)));
+    BUILTIN.forEach(f => this.load.image(f, artUrl(f)));
     AKEYS.forEach(a => { this.load.image(ARENAS[a].bg, artUrl(ARENAS[a].bg, 'jpg')); this.load.image(ARENAS[a].plat, artUrl(ARENAS[a].plat)); });
     for (const k in BMETA) this.load.image('boss_' + k, artUrl('boss-' + k));
     for (const k in BOSS_BG) this.load.image(k, BOSS_BG[k]);
@@ -1243,6 +1263,7 @@ class Boot extends Phaser.Scene {
     this.load.on('progress', v => bar.width = 400 * v);
   }
   create() {
+    FKEYS.forEach(f => { if (FIGHTERS[f].custom && !this.textures.exists(f)) this.textures.addImage(f, SheetImg[f]); });
     FKEYS.forEach(f => { const tx = this.textures.get(f); for (const n in META[f]) { const m = META[f][n]; tx.add(n, 0, m[0], 0, m[1], m[2]); } });
     for (const k in BMETA) { const tx = this.textures.get('boss_' + k); for (const n in BMETA[k]) { const m = BMETA[k][n]; tx.add(n, 0, m[0], 0, m[1], m[2]); } }
     const lp = $('loading'); if (lp) lp.remove();
@@ -1939,6 +1960,7 @@ function startGame() {
   });
 }
 (async function boot() {
+  await loadCustoms();
   if (QS.has('join')) return phoneMain(QS.get('join'));
   try { if (typeof Phaser === 'undefined') await loadScript(PHASER_URL); }
   catch (e) { $('loading').textContent = 'Could not load the game engine – check your connection.'; return; }

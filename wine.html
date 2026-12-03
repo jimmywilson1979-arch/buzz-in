@@ -9,6 +9,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Uncorked">
+<link rel="icon" type="image/png" sizes="48x48" href="wine-favicon-48.png">
+<link rel="apple-touch-icon" href="wine-apple-touch-icon.png">
+<link rel="manifest" href="manifest-wine.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -197,14 +200,25 @@ const tipBtn = k => `<button class="tip" data-tip="${k}" title="What does this m
 // ⛶ full screen (TV and phones). Hidden where the browser can't do it (e.g. iPhone).
 const fsOK = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
 const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const standalone = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+function fsHelp() {
+  openSheet(`<h3>⛶ Full screen</h3><p style="line-height:1.5">This browser window won't go full screen on its own. Two ways round it:</p>
+    <p style="line-height:1.5"><b>1. Open it in Chrome.</b> Tap the <b>⋮</b> menu (top right) → <b>Open in Chrome</b>, then tap ⛶ Full screen again.</p>
+    <p style="line-height:1.5"><b>2. Best for the TV tablet: add it to the home screen.</b> In Chrome tap <b>⋮</b> → <b>Add to Home screen</b> (or <b>Install app</b>). Uncorked then always opens full screen from its icon.</p>
+    <button class="btn gold big" data-close>Got it</button>`);
+}
 function toggleFS() {
   try {
-    if (isFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else { const e = document.documentElement; const r = (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => { }); }
-  } catch (e) { }
+    if (isFS()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen;
+    if (!f || document.fullscreenEnabled === false) return fsHelp();
+    const r = f.call(e, { navigationUI: "hide" });
+    if (r && r.catch) r.catch(fsHelp);
+    setTimeout(() => { if (!isFS()) fsHelp(); }, 900);
+  } catch (err) { fsHelp(); }
 }
 const fsLabel = short => isFS() ? (short ? "⤢" : "⤢ Exit full screen") : (short ? "⛶" : "⛶ Full screen");
-const fsBtn = (cls, short) => fsOK() ? `<button class="${cls || "pill"} fsb" data-fs ${short ? "data-short" : ""} title="Full screen">${fsLabel(short)}</button>` : "";
+const fsBtn = (cls, short) => !standalone() || isFS() ? `<button class="${cls || "pill"} fsb" data-fs ${short ? "data-short" : ""} title="Full screen">${fsLabel(short)}</button>` : "";
 document.addEventListener("click", e => { if (e.target.closest("[data-fs]")) { e.preventDefault(); toggleFS(); } });
 const fsSync = () => $$(".fsb").forEach(b => b.textContent = fsLabel(b.hasAttribute("data-short")));
 document.addEventListener("fullscreenchange", fsSync); document.addEventListener("webkitfullscreenchange", fsSync);

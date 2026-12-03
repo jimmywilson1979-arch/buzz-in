@@ -38,6 +38,33 @@ A Mario-style platformer starring Pip the robot: **https://jimmywilson1979-arch.
 - Power-ups from ⚡ blocks: shield, rocket boots (big double jump and a hover), battery magnet and speed boost.
 - Artwork comes from the art library (`pip/` folders). World 1 is built into `pip.html`; Worlds 2-5 art lives in `pip-art/` and loads when you start a level from that world.
 
+## 🍷 Uncorked (blind wine tasting game)
+**Play:** https://jimmywilson1979-arch.github.io/buzz-in/wine.html
+
+Same set-up as Buzz In: the TV shows the game, phones are the scorecards. Bottles go in paper bags with numbered tags,
+everyone tastes and guesses on their phone, then the TV reveals the wine with a Wine School card (grape, place, soil
+and climate, how it's made and aged, how to spot it).
+
+- **🗓️ Plan a tasting** (home page, on the host's phone): pick how the bottles arrive, the wine mix and a price cap, add guests,
+  and **Send** each guest their secret instructions on WhatsApp. The game code stays the same so the printed tags work.
+  - **🎯 App picks:** each guest is told exactly which wine to bring (any producer of that style works). The host bags and tags them,
+    so nobody knows which number is theirs. **Spot your own bottle** blind for +3 (a wrong guess is −1).
+  - **🛍️ Free choice:** guests bring anything (optionally with a brief like "a red from Italy"). The host snaps each label and
+    Gemini reads it (uses Style Studio's saved key on the same phone, or paste one). When your own bottle comes up you write a
+    clue instead (no naming the grape, country or region) and score the room's average.
+  - **🎩 Host buys all:** a shopping list, everyone plays fully blind.
+- **🎩 Host controls** (`wine.html?join=CODE&host=1`, or the small QR on the TV): check in each bottle as it's bagged and the
+  app says which tag to put on. Then Start, Everyone's poured, Reveal, Next.
+- **🙂 Casual or 🎓 Proper**, chosen by each player (and switchable mid-game). Casual: country, body, smells, price.
+  Proper: grape, region, body, oak, smells, price. Both are out of 10 per wine, and everyone sees the full answers and Wine School notes.
+  💡 buttons explain body, oak, Old/New World and the rest.
+- **📓 Journal & levels** (Wine School on the home page): every wine you taste is saved on your phone with your star rating,
+  your skills are tracked, and it tells you when you're ready to move up to Proper.
+- **🏷️ Tags:** `wine-tags.html` prints 12 neck tags and 12 bag stickers, each with a join QR code. Colour runs past the cut line.
+- End of game: final scores (winner picks a bottle to take home first), awards and the crowd favourite.
+- Testing alone: **🤖 Add computer player** and **🧪 Demo bottles** in the lobby.
+- The wines and Wine School notes live in `wine-data.js` (30 classic styles found in UK supermarkets, plus a glossary).
+
 ## Getting it on the TV
 Step-by-step guides for each kind of TV (Chromecast, HDMI, Samsung, LG, Fire TV, Xbox, Apple TV, Android, Roku, Sky Glass):
 https://jimmywilson1979-arch.github.io/buzz-in/?tvhelp

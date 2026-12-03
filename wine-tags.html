@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uncorked – bottle tags</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;800&family=Playfair+Display:ital,wght@0,800;1,800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Printing tip: the coloured background runs past the dashed cut line on purpose,
+   so if the printer shifts the sheet a little you still get colour right to the edge.
+   Everything important sits in the middle. */
+@page{size:A4;margin:6mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:Barlow,system-ui,sans-serif;background:#eee;color:#2b1610}
+.bar{position:sticky;top:0;background:#1e0b12;color:#fbf3ea;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:5}
+.bar b{font-family:"Playfair Display",serif;font-size:1.3rem}
+.bar button,.bar select{font:inherit;font-weight:800;padding:.55em 1em;border-radius:10px;border:0;background:#e3b95b;color:#2a1a00}
+.bar select{background:#33141f;color:#fbf3ea;border:1px solid #5c2b3b}
+.bar span{opacity:.8;font-size:.9rem}
+.page{width:198mm;margin:10px auto;background:#fff;padding:0;display:grid;gap:0;page-break-after:always;break-after:page}
+.page:last-child{page-break-after:auto;break-after:auto}
+.tags{grid-template-columns:repeat(3,66mm);grid-auto-rows:70mm}
+.stk{grid-template-columns:repeat(3,66mm);grid-auto-rows:66mm}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+/* bleed: colour fills the whole cell, cut line sits 4mm inside */
+.cell .bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#7a1830,#3b0c18 75%)}
+.cell .cut{position:absolute;inset:4mm;border:1.2px dashed rgba(255,255,255,.75);border-radius:6mm}
+.tags .cell .cut{border-radius:8mm 8mm 6mm 6mm}
+.cell .hole{position:absolute;top:6.5mm;left:50%;width:6mm;height:6mm;margin-left:-3mm;border-radius:50%;border:1.2px dashed rgba(255,255,255,.75);background:rgba(255,255,255,.15)}
+.cell .in{position:relative;text-align:center;color:#fbf3ea;display:flex;flex-direction:column;align-items:center;gap:1.4mm}
+.num{font-family:"Playfair Display",serif;font-weight:800;background:#f7efe1;color:#2b1610;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1.2mm #e3b95b}
+.tags .num{width:23mm;height:23mm;font-size:15mm;margin-top:11mm}
+.tags .qr img,.tags .qr canvas{width:12mm!important;height:12mm!important}
+.stk .num{width:24mm;height:24mm;font-size:15mm}
+.brand{font-family:"Playfair Display",serif;font-weight:800;font-size:4mm;letter-spacing:.02em}
+.brand i{color:#e3b95b}
+.qr{background:#fff;padding:1mm;border-radius:1.5mm;line-height:0}
+.qr img,.qr canvas{width:13mm!important;height:13mm!important}
+.small{font-size:2.6mm;opacity:.85}
+@media print{body{background:#fff}.bar{display:none}.page{margin:0}}
+</style>
+</head>
+<body>
+<div class="bar"><b>🏷️ Uncorked tags</b>
+  <span id="info"></span>
+  <select id="n"><option value="6">6 bottles</option><option value="8">8 bottles</option><option value="12" selected>12 bottles</option></select>
+  <button onclick="print()">🖨️ Print</button>
+  <span>Page 1: neck tags (punch the circle, tie with string). Page 2: stickers for the bags.</span>
+</div>
+<div id="out"></div>
+<script>
+const P = new URLSearchParams(location.search);
+let code = String(P.get("code") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+if (code.length !== 4) { try { const p = JSON.parse(localStorage.getItem("wine_plan") || "null"); if (p && p.code) code = p.code; } catch (e) { } }
+const base = location.origin + location.pathname.replace(/wine-tags\.html$/, "wine.html");
+const url = code ? `${base}?join=${code}` : base;
+document.getElementById("info").textContent = code ? `Game code ${code}` : "No game code yet. Make a plan first.";
+function build(n) {
+  const cell = (i, kind) => `<div class="cell"><div class="bg"></div><div class="cut"></div>${kind === "tag" ? `<div class="hole"></div>` : ""}
+    <div class="in"><div class="num">${i}</div><div class="brand">Un<i>corked</i></div><div class="qr" data-q></div><div class="small">${code ? "Scan to join · " + code : "Scan to play"}</div></div></div>`;
+  const nums = [...Array(n)].map((_, i) => i + 1);
+  document.getElementById("out").innerHTML =
+    `<div class="page tags">${nums.map(i => cell(i, "tag")).join("")}</div><div class="page stk">${nums.map(i => cell(i, "stk")).join("")}</div>`;
+  document.querySelectorAll("[data-q]").forEach(el => { try { new QRCode(el, { text: url, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { } });
+}
+const sel = document.getElementById("n");
+sel.onchange = () => build(+sel.value);
+build(+sel.value);
+</script>
+</body>
+</html>

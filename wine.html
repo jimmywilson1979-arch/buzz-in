@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e0b12">
+<title>Uncorked – Blind Wine Tasting Game</title>
+<meta name="description" content="A blind wine tasting game for the TV. Everyone brings a bottle, phones are the scorecards, and you learn as you go.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Uncorked">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="rejoin.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="wine-data.js?v=1"></script>
+<style>
+:root{
+  --bg:#1e0b12; --bg2:#2a1019; --panel:#33141f; --panel2:#3f1a27; --line:#5c2b3b; --fg:#fbf3ea; --muted:#cdaab3;
+  --gold:#e3b95b; --gold-ink:#2a1a00; --wine:#9b1c38; --good:#3ccf7d; --bad:#ff6b74; --paper:#f7efe1; --ink:#2b1610;
+  --serif:"Playfair Display",Georgia,serif; --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(120% 80% at 50% -10%,#4a1424 0%,var(--bg) 55%,#12060a 100%) fixed;color:var(--fg);font-family:var(--body);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg2);border:2px solid var(--line);border-radius:12px;padding:.7em .85em;width:100%;min-width:0}
+textarea{resize:vertical;min-height:4.5em}
+a{color:var(--gold)}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.serif{font-family:var(--serif)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4em;border-radius:14px;padding:.75em 1.1em;font-weight:700;font-size:1rem;background:var(--panel);border:2px solid var(--line);text-decoration:none;color:var(--fg)}
+.btn.gold{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.btn.wine{background:var(--wine);border-color:#c23a58}
+.btn.good{background:var(--good);color:#04210f;border-color:var(--good)}
+.btn.big{font-size:1.15rem;padding:.9em 1.2em;width:100%}
+.btn.sm{font-size:.85rem;padding:.45em .75em;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:default}
+.chip{display:inline-flex;align-items:center;gap:.35em;padding:.45em .8em;border-radius:99px;border:2px solid var(--line);background:var(--bg2);font-weight:700;font-size:.92rem}
+.chip.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:.4em}
+.row{display:flex;gap:.6em;align-items:center}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:1em 1.1em;margin:.8em 0;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.card h3{margin:.1em 0 .5em;font-family:var(--serif);font-size:1.2rem}
+.logo{font-family:var(--serif);font-weight:800;letter-spacing:.01em;margin:0;line-height:1}
+.logo i{color:var(--gold);font-style:italic}
+.tip{display:inline-flex;align-items:center;justify-content:center;width:1.6em;height:1.6em;border-radius:50%;background:rgba(227,185,91,.18);color:var(--gold);font-size:.85em;margin-left:.3em;vertical-align:middle}
+.toast{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);background:#000c;color:#fff;padding:.7em 1.2em;border-radius:99px;font-weight:700;z-index:300;max-width:90vw;text-align:center}
+.dot{width:.7em;height:.7em;border-radius:50%;display:inline-block}
+
+/* pop-up sheet */
+#sheet{position:fixed;inset:0;z-index:250;background:rgba(10,3,6,.78);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.sheetbox{background:var(--bg2);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:1.2em 1.1em calc(1.2em + env(safe-area-inset-bottom));width:100%;max-width:620px;max-height:92vh;overflow:auto}
+.sheetbox h3{font-family:var(--serif);margin:.1em 0 .6em;font-size:1.35rem}
+.sheetbox label{display:block;font-weight:700;font-size:.85rem;color:var(--muted);margin:.8em 0 .3em}
+@media (min-width:900px){#sheet{align-items:center}.sheetbox{border-radius:22px}}
+
+/* ---------- phone ---------- */
+.ph .wrap{max-width:600px;margin:0 auto;padding:1em 1em calc(5em + env(safe-area-inset-bottom))}
+.ph .top{display:flex;align-items:center;justify-content:space-between;gap:.5em;margin-bottom:.4em}
+.ph .top .logo{font-size:1.5rem}
+.pill{font-size:.8rem;font-weight:800;padding:.3em .7em;border-radius:99px;background:var(--panel);border:1px solid var(--line)}
+.q{margin:1.1em 0}
+.q h4{margin:0 0 .5em;font-size:1.02rem;display:flex;align-items:center;gap:.2em}
+.q h4 small{color:var(--muted);font-weight:600;margin-left:auto}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+.opts.three{grid-template-columns:1fr 1fr 1fr}
+.opt{padding:.85em .6em;border-radius:14px;background:var(--bg2);border:2px solid var(--line);font-weight:700;text-align:center;line-height:1.15}
+.opt.on{background:var(--gold);color:var(--gold-ink);border-color:var(--gold)}
+.stars{display:flex;gap:.3em;font-size:2rem}
+.stars button{opacity:.3;filter:grayscale(1)}
+.stars button.on{opacity:1;filter:none}
+.price{display:flex;align-items:center;gap:.8em}
+.price b{font-size:1.6rem;min-width:3.2em;text-align:right;font-family:var(--serif)}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold);height:2.2em}
+.res{display:flex;align-items:flex-start;gap:.6em;padding:.55em 0;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+.res .ic{font-size:1.2rem;width:1.4em;text-align:center}
+.res .pts{margin-left:auto;font-weight:800;white-space:nowrap}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:.3em .8em;font-size:.95rem}
+.facts b{color:var(--muted);font-weight:700}
+.learn p{margin:.35em 0 .7em;line-height:1.45}
+.learn b{color:var(--gold)}
+.hostbar{position:fixed;left:0;right:0;bottom:0;z-index:120;background:linear-gradient(180deg,rgba(30,11,18,.0),rgba(30,11,18,.96) 30%);padding:1.4em 1em calc(.8em + env(safe-area-inset-bottom));display:flex;gap:.5em;justify-content:center}
+.hostbar .btn{flex:1;max-width:300px}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
+.steps div{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:.7em}
+.steps b{display:block;font-size:1.05rem;margin-bottom:.2em}
+.bl{display:flex;align-items:center;gap:.6em;padding:.55em 0;border-bottom:1px solid var(--line)}
+.tagno{font-family:var(--serif);font-weight:800;background:var(--paper);color:var(--ink);border-radius:50%;width:2.1em;height:2.1em;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.bigtag{font-family:var(--serif);font-weight:800;font-size:5rem;background:var(--paper);color:var(--ink);border-radius:50%;width:1.7em;height:1.7em;display:flex;align-items:center;justify-content:center;margin:.2em auto}
+.lvlbar{height:.7em;border-radius:99px;background:var(--bg2);overflow:hidden;border:1px solid var(--line)}
+.lvlbar i{display:block;height:100%;background:linear-gradient(90deg,var(--wine),var(--gold))}
+.home{max-width:520px;margin:0 auto;padding:8vh 1.2em 3em;display:flex;flex-direction:column;gap:.9em;text-align:center}
+.home .logo{font-size:3.2rem}
+.qrbox{background:#fff;padding:10px;border-radius:12px;display:inline-block}
+.qrbox img,.qrbox canvas{display:block}
+.links .card{text-align:center}
+
+/* ---------- TV ---------- */
+.tv{overflow:hidden;height:100vh}
+.tv #app{height:100vh;display:flex;flex-direction:column;padding:3vh 3.5vw}
+.tv .head{display:flex;align-items:center;justify-content:space-between}
+.tv .head .logo{font-size:5.2vh}
+.tv .stage{flex:1;display:flex;gap:3vw;align-items:stretch;min-height:0;margin-top:2.5vh}
+.tv .panel{background:linear-gradient(180deg,rgba(63,26,39,.85),rgba(42,16,25,.85));border:1px solid var(--line);border-radius:3vh;padding:2.6vh 2.2vw;box-shadow:0 2vh 5vh rgba(0,0,0,.35)}
+.tv h2{font-family:var(--serif);font-size:4.6vh;margin:0 0 1.5vh}
+.tv .big{font-family:var(--serif);font-weight:800;font-size:13vh;line-height:1}
+.tv .sub{font-size:2.6vh;color:var(--muted)}
+.tv .plist{display:flex;flex-wrap:wrap;gap:1.2vh}
+.tv .pl{display:flex;align-items:center;gap:1vh;padding:1vh 1.8vh;border-radius:99px;background:var(--bg2);border:2px solid var(--line);font-weight:800;font-size:2.6vh}
+.tv .pl.done{border-color:var(--good)}
+.tv .pl .s{color:var(--gold);margin-left:.4em}
+.tv .chip{font-size:2vh}
+.tv .btn{font-size:2.2vh}
+.tv .setrow{display:flex;flex-wrap:wrap;gap:1vh;align-items:center;margin:1vh 0}
+.tv .setrow b{width:100%;color:var(--muted);font-size:1.9vh}
+.tv .qrbig{background:#fff;border-radius:2vh;padding:1.6vh;display:inline-block}
+.tv .code{font-family:var(--serif);font-size:9vh;letter-spacing:.12em;font-weight:800;color:var(--gold)}
+.tv .facts{font-size:2.7vh;gap:.8vh 1.6vw}
+.tv .learn p{font-size:2.35vh;margin:.4vh 0 1.4vh}
+.tv .scorerow{display:flex;align-items:center;gap:1.4vh;font-size:3vh;font-weight:800;padding:1vh 0;border-bottom:1px solid var(--line)}
+.tv .scorerow .n{flex:1}
+.tv .scorerow .p{color:var(--gold);font-family:var(--serif);font-size:3.6vh}
+.tv .tvbtns{position:fixed;right:1.6vh;bottom:1.6vh;display:flex;gap:1vh;z-index:140}
+.tv .tvbtns .btn{font-size:1.8vh;padding:.5em 1em;opacity:.85}
+.glow{animation:glow 2.5s ease-in-out infinite}
+@keyframes glow{50%{filter:drop-shadow(0 0 3vh rgba(227,185,91,.45))}}
+.pop{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.tv .award{display:flex;gap:1.4vh;align-items:center;font-size:2.6vh;padding:.9vh 0}
+.tv .award span:first-child{font-size:4vh}
+.tv .tiptv{font-size:2.5vh;line-height:1.4}
+.tv .clue{font-family:var(--serif);font-size:4.2vh;font-style:italic;color:var(--paper)}
+.tv .photo{max-height:46vh;max-width:100%;border-radius:2vh;box-shadow:0 2vh 4vh rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="sheet" class="hidden"></div>
+<script>
+// =====================================================================
+// Uncorked — a blind wine tasting game, on the Buzz In set-up.
+// TV screen runs the game, phones are the scorecards, the host's phone
+// checks in the bottles (and can read labels with Gemini).
+// Live sync over Supabase Realtime (broadcast only, nothing stored).
+// Add &local=1 to test with several tabs on one computer.
+// =====================================================================
+const SUPA_URL = "https://uqwlmegbelyqtbegxqlz.supabase.co";
+const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVxd2xtZWdiZWx5cXRiZWd4cWx6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3NTYzNzAsImV4cCI6MjEwNzMzMjM3MH0.bSeF8_kwKqSrEj3n8Ku2OeSU8E5nMqJj0hcfgXb8cW0";
+
+const P = new URLSearchParams(location.search);
+const LOCAL = P.has("local");
+const LOC = LOCAL ? "&local=1" : "";
+const BASE = location.origin + location.pathname;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const app = $("#app"), sheet = $("#sheet");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const now = () => Date.now();
+const uid = () => Math.random().toString(36).slice(2, 10);
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const uniq = a => [...new Set(a)];
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+const code4 = () => Array.from({ length: 4 }, () => "BCDFGHJKLMNPQRSTVWXZ"[Math.random() * 20 | 0]).join("");
+const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+const buzzPhone = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
+const ord = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+const sameName = (a, b) => { a = String(a || "").trim().toLowerCase(); b = String(b || "").trim().toLowerCase(); return !!a && a === b; };
+const fmtP = n => n == null || n === "" ? "?" : "£" + (Number(n) % 1 ? Number(n).toFixed(2) : Number(n));
+const WBY = Object.fromEntries(WINES.map(w => [w.id, w]));
+const COLN = { red: "Red", white: "White", rose: "Rosé", fizz: "Sparkling" };
+const COLE = { red: "🍷", white: "🥂", rose: "🌸", fizz: "🍾" };
+const BODIES = ["Light", "Medium", "Full"];
+const COLORS = ["#ff6b6b", "#4dabff", "#ffd43b", "#51e08a", "#c792ff", "#ff9f43", "#3ee6d6", "#ff7ac0", "#b5e853", "#a5b4cc", "#ffb4a2", "#8ce99a"];
+const BOT_NAMES = ["Merlot Mike", "Rosé Rita", "Sommelier Sue", "Plonk Pete", "Corky Kate", "Barrel Bob"];
+const MODES = { pick: "🎯 App picks the bottles", free: "🛍️ Free choice", host: "🎩 Host buys them all" };
+const MODE_NOTE = {
+  pick: "Each guest is told exactly which wine to bring (from the planner). Bottles are bagged by the host, so nobody knows which number is theirs. Bonus: spot your own bottle blind for +3.",
+  free: "Guests bring whatever they like. The host snaps each label as they bag it and the app reads it. When your own bottle comes up, you write a clue instead, and score the room's average.",
+  host: "The host buys every bottle from the shopping list, so everyone else plays completely blind, just like the paid kits.",
+};
+const wineOf = b => !b ? null : b.catId && WBY[b.catId] ? Object.assign({}, WBY[b.catId]) : Object.assign({}, b.wine);
+const MAX_TAGS = 12;
+
+function qrInto(el, text, size) { if (!el) return; el.innerHTML = ""; try { new QRCode(el, { text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { el.textContent = text; } }
+function openSheet(html) { sheet.innerHTML = `<div class="sheetbox">${html}</div>`; sheet.classList.remove("hidden"); return sheet.firstChild; }
+function closeSheet() { sheet.classList.add("hidden"); sheet.innerHTML = ""; }
+sheet.addEventListener("click", e => { if (e.target === sheet || e.target.closest("[data-close]")) closeSheet(); });
+function tipSheet(k) { const g = GLOSSARY[k]; if (g) openSheet(`<h3>💡 ${esc(g.t)}</h3><p style="line-height:1.5">${esc(g.d)}</p><button class="btn gold big" data-close>Got it</button>`); }
+document.addEventListener("click", e => { const t = e.target.closest("[data-tip]"); if (t) { e.preventDefault(); e.stopPropagation(); tipSheet(t.dataset.tip); } }, true);
+const tipBtn = k => `<button class="tip" data-tip="${k}" title="What does this mean?">💡</button>`;
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+
+// a wine bottle drawing. bag = wrapped in a paper bag with a numbered tag
+function bottleSVG(col, o = {}) {
+  const glass = { red: "#2a0a12", white: "#9c9a52", rose: "#e5a2ac", fizz: "#1d3a22" }[col] || "#2a0a12";
+  const label = o.label ? esc(o.label).slice(0, 60) : "";
+  const words = label.split(" "); const lines = []; let ln = "";
+  words.forEach(w => { if ((ln + " " + w).trim().length > 11) { if (ln) lines.push(ln); ln = w; } else ln = (ln + " " + w).trim(); }); if (ln) lines.push(ln);
+  const bag = o.bag ? `<path d="M14 120 Q12 105 30 100 L38 92 Q50 86 62 92 L70 100 Q88 105 86 120 L90 288 Q50 298 10 288 Z" fill="#b98c58"/><path d="M14 120 L90 120 M20 160 L84 158 M16 220 L88 222" stroke="#9b7044" stroke-width="2" opacity=".6"/><path d="M36 96 Q50 104 64 96" stroke="#7a5432" stroke-width="4" fill="none"/>
+    <line x1="58" y1="98" x2="72" y2="128" stroke="#e9e0c8" stroke-width="2"/><circle cx="74" cy="142" r="17" fill="#f7efe1" stroke="#7a5432" stroke-width="2"/><text x="74" y="149" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="800" font-size="19" fill="#2b1610">${o.n || "?"}</text>` : "";
+  const lab = !o.bag && label ? `<rect x="24" y="170" width="52" height="74" rx="4" fill="#f7efe1"/><rect x="27" y="173" width="46" height="68" rx="3" fill="none" stroke="#c9a24a" stroke-width="1"/>${lines.slice(0, 5).map((l, i) => `<text x="50" y="${190 + i * 12}" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="800" font-size="8.5" fill="#2b1610">${l}</text>`).join("")}` : "";
+  const foil = col === "fizz" ? `<rect x="39" y="6" width="22" height="52" rx="4" fill="#d9b24a"/>` : `<rect x="40" y="6" width="20" height="26" rx="3" fill="#7a1022"/>`;
+  return `<svg viewBox="0 0 100 300" xmlns="http://www.w3.org/2000/svg" style="height:100%;width:auto;display:block">
+    <path d="M40 8 L60 8 L60 92 Q60 108 74 118 Q80 124 80 140 L80 284 Q80 294 70 294 L30 294 Q20 294 20 284 L20 140 Q20 124 26 118 Q40 108 40 92 Z" fill="${glass}"/>
+    <path d="M27 140 L27 280" stroke="rgba(255,255,255,.18)" stroke-width="4" stroke-linecap="round"/>${foil}${lab}${bag}</svg>`;
+}
+
+// ===== Transport (same as Buzz In) =====
+async function connect(room, onMsg, onStatus) {
+  if (LOCAL) {
+    const bc = new BroadcastChannel("wine-" + room);
+    bc.onmessage = e => onMsg(e.data);
+    onStatus && onStatus("ok");
+    return { send: m => bc.postMessage(m) };
+  }
+  const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
+  const ch = sb.channel("wine-" + room, { config: { broadcast: { self: false } } });
+  ch.on("broadcast", { event: "m" }, ({ payload }) => onMsg(payload));
+  await new Promise((res, rej) => {
+    let done = false;
+    ch.subscribe(st => {
+      if (st === "SUBSCRIBED") { onStatus && onStatus("ok"); if (!done) { done = true; res(); } }
+      else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") { onStatus && onStatus("lost"); if (!done) { done = true; rej(new Error(st)); } }
+    });
+  });
+  return { send: m => ch.send({ type: "broadcast", event: "m", payload: m }) };
+}
+
+// ===== Questions & scoring =====
+function makeQ(w) {
+  const near = x => x.col === w.col || (w.col === "fizz" && x.col === "white") || (w.col === "rose" && (x.col === "red" || x.col === "white"));
+  const others = (field, n) => {
+    const a = shuffle(uniq(WINES.filter(near).map(x => x[field])).filter(v => v !== w[field]));
+    const b = shuffle(uniq(WINES.map(x => x[field])).filter(v => v !== w[field] && !a.includes(v)));
+    return a.concat(b).slice(0, n);
+  };
+  const countries = shuffle([w.country, ...others("country", 3)]);
+  const grapes = shuffle([w.grape, ...others("grape", 5)]);
+  const sameC = shuffle(uniq(WINES.filter(x => x.country === w.country).map(x => x.region)).filter(r => r !== w.region)).slice(0, 2);
+  const restR = shuffle(uniq(WINES.filter(near).map(x => x.region)).filter(r => r !== w.region && !sameC.includes(r)));
+  const regions = shuffle([w.region, ...sameC, ...restR].slice(0, 4));
+  const rc = {}; WINES.forEach(x => rc[x.region] = x.country); rc[w.region] = w.country;
+  const regionC = Object.fromEntries(regions.map(r => [r, rc[r] || ""]));
+  const good = (w.aromas || []).slice(0, 4);
+  const typical = shuffle(uniq(WINES.filter(near).flatMap(x => x.aromas)).filter(a => !good.includes(a)));
+  const filler = shuffle(AROMA_LIST.filter(a => !good.includes(a) && !typical.includes(a)));
+  const mk = n => shuffle([...good, ...typical.slice(0, Math.ceil((n - good.length) * .7)), ...filler].slice(0, n));
+  return { countries, grapes, regions, regionC, aC: mk(8), aP: mk(10), pmax: w.col === "fizz" ? 50 : 35 };
+}
+
+function scoreAns(a, b, w, q) {
+  const parts = [];
+  const add = (k, label, got, want, pts, max, why) => parts.push({ k, label, got: got == null || got === "" ? "—" : got, want, pts, max, why: why || "" });
+  const lo = b.price ? +b.price : w.price[0], hi = b.price ? +b.price : w.price[1];
+  const pd = a.price == null ? 99 : a.price < lo ? lo - a.price : a.price > hi ? a.price - hi : 0;
+  const priceWant = b.price ? fmtP(b.price) : `£${lo}–£${hi} (typical)`;
+  const hits = (a.aromas || []).filter(x => (w.aromas || []).includes(x));
+  const bi = BODIES.indexOf(a.body), wi = BODIES.indexOf(w.body);
+  const aroWhy = hits.length ? `You spotted ${hits.join(", ")}` : "";
+  if (a.lvl === "proper") {
+    add("grape", "Grape", a.grape, w.grape, a.grape === w.grape ? 3 : 0, 3);
+    const rp = a.region === w.region ? 2 : (a.region && q.regionC[a.region] === w.country ? 1 : 0);
+    add("region", "Region", a.region, `${w.region}, ${w.country}`, rp, 2, rp === 1 ? "Right country, wrong region" : "");
+    add("body", "Body", a.body, w.body, bi === wi ? 1 : 0, 1);
+    add("oak", "Oak", a.oak == null ? null : a.oak ? "Oaked" : "No oak", w.oak ? "Oaked" : "No oak", a.oak === w.oak ? 1 : 0, 1);
+    add("aromas", "Aromas", (a.aromas || []).join(", "), w.aromas.join(", "), hits.length >= 3 ? 2 : hits.length === 2 ? 1 : 0, 2, aroWhy);
+    add("price", "Price", a.price == null ? null : fmtP(a.price), priceWant, pd <= 2 ? 1 : 0, 1, pd <= 2 ? "Within £2" : "");
+  } else {
+    add("country", "Country", a.country, w.country, a.country === w.country ? 3 : 0, 3);
+    add("body", "Body", a.body, w.body, bi === wi ? 2 : bi >= 0 && Math.abs(bi - wi) === 1 ? 1 : 0, 2, bi >= 0 && Math.abs(bi - wi) === 1 ? "One step out" : "");
+    add("aromas", "Aromas", (a.aromas || []).join(", "), w.aromas.join(", "), Math.min(3, hits.length), 3, aroWhy);
+    add("price", "Price", a.price == null ? null : fmtP(a.price), priceWant, pd <= 2 ? 2 : pd <= 4 ? 1 : 0, 2, pd <= 2 ? "Within £2" : pd <= 4 ? "Within £4" : "");
+  }
+  return { pts: parts.reduce((s, p) => s + p.pts, 0), parts };
+}
+
+// bots: guess with some skill
+function botAnswer(p, w, q, mine) {
+  const s = p.skill || .45, hit = () => Math.random() < s;
+  const wrong = (opts, right) => pick(opts.filter(o => o !== right));
+  const aopts = p.lvl === "proper" ? q.aP : q.aC;
+  const good = aopts.filter(x => w.aromas.includes(x)), bad = aopts.filter(x => !w.aromas.includes(x));
+  const aromas = []; while (aromas.length < 3) { const pool = (hit() ? good : bad).filter(x => !aromas.includes(x)); if (!pool.length) break; aromas.push(pick(pool)); }
+  const mid = (w.price[0] + w.price[1]) / 2;
+  return {
+    lvl: p.lvl, country: hit() ? w.country : wrong(q.countries, w.country), grape: hit() ? w.grape : wrong(q.grapes, w.grape),
+    region: hit() ? w.region : wrong(q.regions, w.region), body: hit() ? w.body : pick(BODIES), oak: hit() ? w.oak : !w.oak, aromas,
+    price: Math.max(4, Math.round(mid + (Math.random() - .5) * (hit() ? 4 : 12))), stars: 2 + (Math.random() * 4 | 0), mine: mine && Math.random() < .5 ? true : null,
+  };
+}
+
+// ===== Journal (kept on each phone) =====
+const journal = () => ls.get("wine_journal", []);
+const xpOf = j => j.reduce((s, e) => s + (e.pts || 0), 0);
+function levelOf(xp) { let i = 0; LEVELS.forEach((l, k) => { if (xp >= l[0]) i = k; }); const nx = LEVELS[i + 1]; return { i, name: LEVELS[i][1], next: nx ? nx[0] : null, nextName: nx ? nx[1] : null, from: LEVELS[i][0] }; }
+function skillStats(j) {
+  const s = {}; j.forEach(e => (e.parts || []).forEach(p => { if (!p.max) return; const k = p.k; s[k] = s[k] || { got: 0, max: 0, n: 0 }; s[k].got += Math.max(0, p.pts); s[k].max += p.max; s[k].n++; }));
+  return s;
+}
+function readyForProper(j) { const s = skillStats(j); const c = s.country; return j.length >= 6 && c && c.got / c.max >= .5; }
+function levelHTML() {
+  const j = journal(), xp = xpOf(j), L = levelOf(xp);
+  const pc = L.next ? Math.round((xp - L.from) / (L.next - L.from) * 100) : 100;
+  return `<div class="row" style="justify-content:space-between"><b>${L.name}</b><span class="muted">${xp} pts · ${j.length} wine${j.length === 1 ? "" : "s"} tasted</span></div>
+    <div class="lvlbar" style="margin:.5em 0"><i style="width:${pc}%"></i></div>
+    <div class="muted" style="font-size:.85rem">${L.next ? `${L.next - xp} more points to ${L.nextName}` : "Top level, cheers!"}</div>`;
+}
+
+// ===== Router =====
+if (P.has("tv")) tvMain();
+else if (P.has("join")) phoneMain(P.get("join"));
+else if (P.has("plan")) planner();
+else if (P.has("school")) school();
+else home();
+
+function home() {
+  document.body.className = "ph";
+  const phone = matchMedia("(pointer:coarse)").matches && Math.min(innerWidth, innerHeight) < 700;
+  app.innerHTML = `<div class="home">
+    <div style="height:18vh;display:flex;justify-content:center;gap:1.4em">${bottleSVG("red", { bag: true, n: 1 })}${bottleSVG("white", { bag: true, n: 2 })}${bottleSVG("rose", { bag: true, n: 3 })}</div>
+    <h1 class="logo">Un<i>corked</i></h1>
+    <p class="muted" style="margin:0">The blind wine tasting game. Bottles in bags, phones as scorecards, and you learn something every glass.</p>
+    <button class="btn big ${phone ? "" : "gold"}" id="tvb">📺 This is the TV screen</button>
+    <div class="row"><input id="code" maxlength="4" placeholder="Code" autocapitalize="characters" style="text-transform:uppercase;font-size:1.3rem;letter-spacing:.15em;text-align:center">
+      <button class="btn ${phone ? "gold" : ""}" id="jb" style="flex:none">Join</button></div>
+    <button class="btn big wine" id="plan">🗓️ Plan a tasting night</button>
+    <button class="btn big" id="sch">🎓 Wine School &amp; my journal</button>
+    <p class="muted" style="font-size:.85rem">Please drink responsibly: tasting pours are small (25 ml), there's water on the table, and nobody drives home.</p>
+  </div>`;
+  $("#tvb").onclick = () => { const p = ls.get("wine_plan", null); location.search = "?tv" + (p && p.code ? "=" + p.code : "") + LOC; };
+  const go = () => { const c = cleanCode($("#code").value); if (c.length === 4) location.search = "?join=" + c + LOC; };
+  $("#jb").onclick = go; $("#code").onkeydown = e => { if (e.key === "Enter") go(); };
+  $("#plan").onclick = () => location.search = "?plan" + LOC;
+  $("#sch").onclick = () => location.search = "?school" + LOC;
+}
+
+// ======================================================================
+// PLANNER — set up the night on the host's phone, send each guest their bottle
+// ======================================================================
+function planner() {
+  document.body.className = "ph";
+  const plan = Object.assign({ code: code4(), mode: "pick", guests: [], mix: "rw", cap: 15, assign: {}, briefs: {}, nHost: 5, buy: [] }, ls.get("wine_plan", {}));
+  const save = () => ls.set("wine_plan", plan);
+  save();
+  const pool = () => WINES.filter(w => w.price[0] <= plan.cap && (plan.mix === "all" ? true : plan.mix === "red" ? w.col === "red" : plan.mix === "white" ? w.col === "white" : w.col === "red" || w.col === "white"));
+  // pick n different wines, spread over colours, countries and grapes
+  function spread(n, keep) {
+    const out = [], used = new Set((keep || []).filter(Boolean));
+    const avail = shuffle(pool().filter(w => !used.has(w.id)));
+    const cols = plan.mix === "rw" ? ["red", "white"] : null;
+    for (let i = 0; i < n; i++) {
+      const wantCol = cols ? cols[i % 2] : null;
+      const score = w => (wantCol && w.col !== wantCol ? 5 : 0) + out.filter(o => o.country === w.country).length * 2 + out.filter(o => o.grape === w.grape).length * 3;
+      avail.sort((a, b) => score(a) - score(b));
+      const w = avail.shift(); if (!w) break; out.push(w);
+    }
+    return out;
+  }
+  function assignAll() { const ws = spread(plan.guests.length); plan.guests.forEach((g, i) => plan.assign[g] = ws[i] ? ws[i].id : null); save(); }
+  function swap(g) { const taken = plan.guests.filter(x => x !== g).map(x => plan.assign[x]); const w = spread(1, taken.concat(plan.assign[g]))[0]; if (w) plan.assign[g] = w.id; save(); draw(); }
+  function briefs() {
+    const combos = shuffle(uniq(pool().map(w => w.col + "|" + w.country)));
+    const used = [];
+    plan.guests.forEach((g, i) => {
+      let c = combos.find(x => !used.includes(x) && (plan.mix !== "rw" || x.startsWith(i % 2 ? "white" : "red"))) || combos.find(x => !used.includes(x)) || combos[i % combos.length];
+      used.push(c); const [col, country] = c.split("|");
+      plan.briefs[g] = `a ${COLN[col].toLowerCase()}${col === "fizz" ? " wine" : ""} from ${country}`;
+    });
+    save();
+  }
+  const msgFor = g => {
+    const head = `🍷 Uncorked: blind wine tasting night!\n\nHi ${g}, `;
+    const tail = `\n\n🤫 Keep it a secret. Bring it in a bag and hand it to the host when you arrive, they'll wrap and number it.`;
+    if (plan.mode === "pick") {
+      const w = WBY[plan.assign[g]]; if (!w) return "";
+      return head + `your secret bottle to bring is:\n\n*${w.name}*\n${w.grape} · ${w.region}, ${w.country}\nFor example: ${w.eg}. Usually about £${w.price[0]}–£${w.price[1]}.\n\nCan't find that exact one? Any ${w.grape} from ${w.region} works fine.` + tail;
+    }
+    if (plan.mode === "free") {
+      const b = plan.briefs[g];
+      return head + `please bring ${b ? b : "a bottle of wine you like"}${plan.cap < 99 ? `, up to about £${plan.cap}` : ""}. Free choice, so pick something you think people will enjoy (or that'll fool them)!` + tail;
+    }
+    return "";
+  };
+  async function share(text) {
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    location.href = "https://wa.me/?text=" + encodeURIComponent(text);
+  }
+  function draw() {
+    const m = plan.mode;
+    const guestRows = plan.guests.map((g, i) => {
+      let inner = "";
+      if (m === "pick") { const w = WBY[plan.assign[g]]; inner = w ? `<div><b>${COLE[w.col]} ${esc(w.name)}</b><div class="muted" style="font-size:.85rem">${esc(w.grape)} · ${esc(w.country)} · £${w.price[0]}–${w.price[1]}</div></div>` : `<div class="muted">Tap 🎲 Assign wines</div>`; }
+      if (m === "free") inner = `<div class="muted">Bring ${esc(plan.briefs[g] || "anything they like")}</div>`;
+      return `<div class="bl" style="display:block"><div class="row"><b style="flex:1;font-size:1.05rem">${esc(g)}</b>
+        ${m === "pick" ? `<button class="btn sm" data-swap="${i}" title="Swap wine">🔄 Swap</button>` : ""}
+        ${m !== "host" ? `<button class="btn sm gold" data-send="${i}">📤 Send</button>` : ""}
+        <button class="btn sm" data-del="${i}" title="Remove">✕</button></div><div style="margin-top:.35em">${inner}</div></div>`;
+    }).join("");
+    const shop = m === "host" ? (plan.buy || []).map(id => WBY[id]).filter(Boolean) : [];
+    app.innerHTML = `<div class="wrap">
+      <div class="top"><h1 class="logo">Plan a <i>tasting</i></h1><a class="pill" href="?${LOC.slice(1)}">Home</a></div>
+      <div class="card"><h3>1. How do the bottles arrive?</h3><div class="chips">${Object.keys(MODES).map(k => `<button class="chip ${m === k ? "on" : ""}" data-mode="${k}">${MODES[k]}</button>`).join("")}</div>
+        <p class="muted" style="font-size:.9rem;line-height:1.4">${MODE_NOTE[m]}</p></div>
+      <div class="card"><h3>2. What kind of wine?</h3>
+        <div class="chips">${[["rw", "Reds & whites"], ["red", "Reds only"], ["white", "Whites only"], ["all", "Anything (rosé & fizz too)"]].map(([k, t]) => `<button class="chip ${plan.mix === k ? "on" : ""}" data-mix="${k}">${t}</button>`).join("")}</div>
+        <label class="muted" style="display:block;margin:.8em 0 .3em;font-weight:700;font-size:.85rem">Price cap per bottle</label>
+        <div class="chips">${[[10, "£10"], [12, "£12"], [15, "£15"], [20, "£20"], [99, "No cap"]].map(([k, t]) => `<button class="chip ${plan.cap === k ? "on" : ""}" data-cap="${k}">${t}</button>`).join("")}</div></div>
+      ${m !== "host" ? `<div class="card"><h3>3. Who's coming?</h3>
+        <div class="row"><input id="gname" maxlength="16" placeholder="Guest name"><button class="btn gold" id="gadd" style="flex:none">Add</button></div>
+        <div style="margin-top:.6em">${guestRows || `<p class="muted">Add everyone who's bringing a bottle (you too, if you're bringing one).</p>`}</div>
+        ${plan.guests.length ? (m === "pick" ? `<button class="btn big wine" id="assign" style="margin-top:.8em">🎲 Assign wines</button>` : `<button class="btn big wine" id="brief" style="margin-top:.8em">🎲 Give everyone a different brief</button>`) : ""}
+        ${plan.guests.length ? `<p class="muted" style="font-size:.85rem">“Send” opens WhatsApp (or your share menu) with their secret instructions.</p>` : ""}</div>`
+        : `<div class="card"><h3>3. Your shopping list</h3>
+        <div class="chips">${[3, 4, 5, 6, 8].map(n => `<button class="chip ${plan.nHost === n ? "on" : ""}" data-nh="${n}">${n} wines</button>`).join("")}</div>
+        <button class="btn big wine" id="shop" style="margin-top:.8em">🎲 Make the shopping list</button>
+        ${shop.map(w => `<div class="bl"><div style="flex:1"><b>${COLE[w.col]} ${esc(w.name)}</b><div class="muted" style="font-size:.85rem">e.g. ${esc(w.eg)} · £${w.price[0]}–${w.price[1]}</div></div></div>`).join("")}
+        ${shop.length ? `<p class="muted">Roughly £${shop.reduce((s, w) => s + w.price[0], 0)}–£${shop.reduce((s, w) => s + w.price[1], 0)} in total.</p>` : ""}</div>`}
+      <div class="card"><h3>4. On the night</h3>
+        <p class="muted" style="font-size:.9rem">Game code <b style="color:var(--gold);letter-spacing:.12em;font-size:1.2em">${plan.code}</b> (it stays the same, so the printed tags work). <button class="btn sm" id="newcode">New code</button></p>
+        <div class="links">
+          <div class="card"><b>📺 TV screen</b><p class="muted" style="font-size:.85rem;margin:.3em 0">Scan with the tablet or laptop that goes on the TV</p><div class="qrbox" id="q-tv"></div><p><a class="btn sm" href="${BASE}?tv=${plan.code}${LOC}">Open the TV screen</a></p></div>
+          <div class="card"><b>🎩 Host controls</b><p class="muted" style="font-size:.85rem;margin:.3em 0">Open on your phone to check in bottles and run the game</p><p><a class="btn gold" href="${BASE}?join=${plan.code}&host=1${LOC}">Open host controls</a></p></div>
+          <div class="card"><b>🏷️ Print the bottle tags</b><p class="muted" style="font-size:.85rem;margin:.3em 0">Numbered neck tags and bag stickers. Each has a QR code that joins the game.</p><p><a class="btn" href="wine-tags.html?code=${plan.code}">Print tags</a></p></div>
+        </div></div>
+    </div>`;
+    qrInto($("#q-tv"), `${BASE}?tv=${plan.code}${LOC}`, 170);
+    $$("[data-mode]").forEach(b => b.onclick = () => { plan.mode = b.dataset.mode; save(); draw(); });
+    $$("[data-mix]").forEach(b => b.onclick = () => { plan.mix = b.dataset.mix; save(); draw(); });
+    $$("[data-cap]").forEach(b => b.onclick = () => { plan.cap = +b.dataset.cap; save(); draw(); });
+    $$("[data-nh]").forEach(b => b.onclick = () => { plan.nHost = +b.dataset.nh; save(); draw(); });
+    $$("[data-del]").forEach(b => b.onclick = () => { const g = plan.guests[+b.dataset.del]; plan.guests.splice(+b.dataset.del, 1); delete plan.assign[g]; delete plan.briefs[g]; save(); draw(); });
+    $$("[data-swap]").forEach(b => b.onclick = () => swap(plan.guests[+b.dataset.swap]));
+    $$("[data-send]").forEach(b => b.onclick = () => { const g = plan.guests[+b.dataset.send]; const t = msgFor(g); if (!t) return toast(plan.mode === "pick" ? "Tap 🎲 Assign wines first" : "Nothing to send"); share(t); });
+    const ga = $("#gadd"); if (ga) { const add = () => { const v = $("#gname").value.trim(); if (!v || plan.guests.some(g => sameName(g, v))) return; plan.guests.push(v); save(); draw(); setTimeout(() => $("#gname") && $("#gname").focus(), 0); }; ga.onclick = add; $("#gname").onkeydown = e => { if (e.key === "Enter") add(); }; }
+    const as = $("#assign"); if (as) as.onclick = () => { assignAll(); draw(); toast("Wines assigned. Swap any you like, then send them."); };
+    const br = $("#brief"); if (br) br.onclick = () => { briefs(); draw(); };
+    const sh = $("#shop"); if (sh) sh.onclick = () => { plan.buy = spread(plan.nHost).map(w => w.id); save(); draw(); };
+    $("#newcode").onclick = () => { if (confirm("Make a new game code? Tags you've already printed won't join this game.")) { plan.code = code4(); save(); draw(); } };
+  }
+  draw();
+}
+
+// ======================================================================
+// WINE SCHOOL — browse the wines, the glossary and your journal
+// ======================================================================
+function school() {
+  document.body.className = "ph";
+  let tab = P.get("school") || "wines", col = "all", open = null;
+  function draw() {
+    const j = journal();
+    let body = "";
+    if (tab === "wines") {
+      const list = WINES.filter(w => col === "all" || w.col === col);
+      body = `<div class="chips" style="margin:.6em 0">${[["all", "All"], ["red", "🍷 Reds"], ["white", "🥂 Whites"], ["rose", "🌸 Rosé"], ["fizz", "🍾 Fizz"]].map(([k, t]) => `<button class="chip ${col === k ? "on" : ""}" data-col="${k}">${t}</button>`).join("")}</div>`
+        + list.map(w => `<div class="card" data-open="${w.id}" style="cursor:pointer"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${COLE[w.col]} ${esc(w.name)}</h3><span class="muted">${open === w.id ? "▲" : "▼"}</span></div>
+          <div class="muted" style="font-size:.9rem;margin-top:.3em">${esc(w.grape)} · ${esc(w.region)}, ${esc(w.country)} · ${w.body}-bodied${w.oak ? " · oaked" : ""}${w.sweet ? " · " + w.sweet : ""}</div>
+          ${open === w.id ? learnHTML(w) : `<div style="font-size:.9rem;margin-top:.3em">👃 ${esc(w.aromas.join(", "))}</div>`}</div>`).join("");
+    } else if (tab === "words") {
+      body = Object.keys(GLOSSARY).map(k => `<div class="card"><h3>💡 ${esc(GLOSSARY[k].t)}</h3><p style="margin:0;line-height:1.5">${esc(GLOSSARY[k].d)}</p></div>`).join("")
+        + `<div class="card"><h3>👃 The aroma wheel</h3>${Object.entries(AROMAS).map(([g, l]) => `<p style="margin:.3em 0"><b>${esc(g)}:</b> <span class="muted">${esc(l.join(", "))}</span></p>`).join("")}</div>`;
+    } else {
+      const s = skillStats(j), names = { country: "🌍 Country", grape: "🍇 Grape", region: "🗺️ Region", body: "💪 Body", oak: "🪵 Oak", aromas: "👃 Aromas", price: "💷 Price", mine: "🕵️ Own bottle" };
+      body = `<div class="card">${levelHTML()}</div>`
+        + (Object.keys(s).length ? `<div class="card"><h3>Your skills</h3>${Object.keys(names).filter(k => s[k]).map(k => { const pc = Math.round(s[k].got / s[k].max * 100); return `<div style="margin:.5em 0"><div class="row" style="justify-content:space-between"><b>${names[k]}</b><span class="muted">${pc}%</span></div><div class="lvlbar"><i style="width:${pc}%"></i></div></div>`; }).join("")}
+          ${readyForProper(j) ? `<p style="margin-top:.8em">🎓 <b>You're ready for Proper mode!</b> Next game, switch to Proper to guess the grape and region.</p>` : ""}</div>` : "")
+        + (j.length ? j.slice().reverse().map(e => `<div class="card"><div class="row" style="justify-content:space-between"><b>${COLE[e.col] || "🍷"} ${esc(e.name)}</b><span class="muted">${"★".repeat(e.stars || 0)}</span></div>
+          <div class="muted" style="font-size:.85rem">${esc(e.grape)} · ${esc(e.region)}, ${esc(e.country)}${e.vintage ? " · " + e.vintage : ""}${e.price ? " · " + fmtP(e.price) : ""}</div>
+          <div style="font-size:.85rem;margin-top:.3em">${new Date(e.d).toLocaleDateString("en-GB")} · ${e.pts}/${e.max} pts · ${e.lvl === "proper" ? "Proper" : "Casual"}${e.by ? " · brought by " + esc(e.by) : ""}</div></div>`).join("")
+          : `<p class="muted">Wines you taste in a game are saved here, with your star rating, so you can find the ones you loved.</p>`);
+    }
+    app.innerHTML = `<div class="wrap"><div class="top"><h1 class="logo">Wine <i>School</i></h1><a class="pill" href="?${LOC.slice(1)}">Home</a></div>
+      <div class="chips">${[["wines", "🍇 The wines"], ["words", "💡 Words & smells"], ["journal", "📓 My journal"]].map(([k, t]) => `<button class="chip ${tab === k ? "on" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>${body}</div>`;
+    $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); scrollTo(0, 0); });
+    $$("[data-col]").forEach(b => b.onclick = () => { col = b.dataset.col; draw(); });
+    $$("[data-open]").forEach(b => b.onclick = () => { open = open === b.dataset.open ? null : b.dataset.open; draw(); });
+  }
+  draw();
+}
+function learnHTML(w) {
+  const L = w.learn || {};
+  return `<div class="learn" style="margin-top:.6em">
+    ${L.grape ? `<p><b>🍇 The grape.</b> ${esc(L.grape)}</p>` : ""}
+    ${L.place ? `<p><b>🗺️ The place, soil & climate.</b> ${esc(L.place)}</p>` : ""}
+    ${L.make ? `<p><b>🪵 How it's made & aged.</b> ${esc(L.make)}</p>` : ""}
+    ${L.spot ? `<p><b>👃 How to spot it.</b> ${esc(L.spot)}</p>` : ""}
+    <p class="muted" style="font-size:.9rem">Typical aromas: ${esc((w.aromas || []).join(", "))}${w.eg ? `<br>Look out for: ${esc(w.eg)}` : ""}</p></div>`;
+}
+
+// ======================================================================
+// TV — runs the game
+// ======================================================================
+async function tvMain() {
+  document.body.className = "tv";
+  const room = cleanCode(P.get("tv")).length === 4 ? cleanCode(P.get("tv")) : code4();
+  history.replaceState(null, "", "?tv=" + room + LOC);
+  const joinUrl = `${BASE}?join=${room}${LOC}`, hostUrl = `${BASE}?join=${room}&host=1${LOC}`;
+  joinQRButton(room);
+  const KEY = "wine_tv_" + room;
+  const fresh = () => ({ phase: "lobby", players: {}, order: [], settings: { mode: "pick", hostPlays: false, pour: 25 }, bottles: [], photos: {}, idx: -1, q: null, answers: {}, clue: null, results: [], final: null });
+  const S = Object.assign(fresh(), ls.get(KEY, {}));
+  let conn = "Connecting…", link = null, tipI = Math.random() * 20 | 0;
+  const send = m => link && link.send(m);
+  const alive = p => p.bot || now() - (p.seen || 0) < 20000;
+  const plays = p => p && (!p.host || S.settings.hostPlays);
+  const cur = () => S.idx >= 0 ? S.bottles[S.idx] : null;
+  const hostOnline = () => Object.values(S.players).some(p => p.host && alive(p));
+  let saveT = null; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => ls.set(KEY, S), 300); };
+
+  function pub() {
+    const b = cur(), w = b ? wineOf(b) : null;
+    const st = {
+      phase: S.phase, settings: S.settings, idx: S.idx, total: S.bottles.length,
+      players: S.order.map(id => S.players[id]).filter(Boolean).map(p => ({ id: p.id, name: p.name, color: p.color, score: p.score, lvl: p.lvl, host: !!p.host, bot: !!p.bot, done: !!S.answers[p.id], on: alive(p) })),
+      tags: S.bottles.map(x => x.n).sort((a, c) => a - c),
+      cur: b ? { n: b.n, col: w.col } : null,
+      q: S.phase === "ask" || S.phase === "pour" ? S.q : null,
+      pending: S.settings.mode === "pick" ? S.bottles.slice(Math.max(0, S.idx)).map(x => x.by).filter(Boolean) : [],
+      clueBy: S.settings.mode === "free" && b ? b.by || null : null, clue: S.clue,
+    };
+    if (S.phase === "reveal" && b) { const r = S.results[S.idx] || {}; st.reveal = { wine: w, by: b.by, n: b.n, price: b.price, vintage: b.vintage, res: r.res || {}, stars: r.stars }; }
+    if (S.phase === "final") st.final = S.final;
+    return st;
+  }
+  let pushT = null;
+  function push() { clearTimeout(pushT); pushT = setTimeout(() => { send({ t: "state", st: pub() }); render(); save(); }, 40); }
+  setInterval(() => send({ t: "state", st: pub() }), 4000);
+
+  function addPlayer(id, name, lvl, host, bot) {
+    const was = findRejoin(S.players, name, id);
+    if (was && !bot) { const old = S.players[was]; rebindId(S, was, id); delete S.players[was]; S.players[id] = Object.assign(old, { id }); }
+    let p = S.players[id];
+    if (!p) { p = S.players[id] = { id, name, color: COLORS[S.order.length % COLORS.length], score: 0, lvl: lvl || "casual", host: !!host, bot: !!bot, skill: .35 + Math.random() * .35 }; S.order.push(id); }
+    p.name = name; if (lvl) p.lvl = lvl; p.host = !!host; p.seen = now();
+    return p;
+  }
+  function addBot() {
+    const used = Object.values(S.players).map(p => p.name);
+    const name = BOT_NAMES.find(n => !used.includes("🤖 " + n)); if (!name) return;
+    addPlayer("bot-" + uid(), "🤖 " + name, Math.random() < .4 ? "proper" : "casual", false, true);
+  }
+  function demoBottles() {
+    const takers = shuffle(Object.values(S.players).filter(p => !p.host).map(p => p.name));
+    const ws = shuffle(WINES.filter(w => w.col === "red" || w.col === "white")).slice(0, 4);
+    const tags = shuffle([...Array(MAX_TAGS)].map((_, i) => i + 1));
+    S.bottles = ws.map((w, i) => ({ n: tags[i], catId: w.id, by: S.settings.mode === "host" ? "" : takers[i] || "", price: null, vintage: null }));
+  }
+
+  function startGame() {
+    if (!S.bottles.length) demoBottles();
+    S.bottles.sort((a, b) => a.n - b.n);
+    Object.values(S.players).forEach(p => p.score = 0);
+    S.results = []; S.final = null; S.idx = 0; goPour();
+  }
+  function goPour() { S.phase = "pour"; S.answers = {}; S.clue = null; S.q = makeQ(wineOf(cur())); push(); }
+  function goAsk() {
+    if (S.phase !== "pour") return;
+    S.phase = "ask"; push();
+    const b = cur(), w = wineOf(b);
+    Object.values(S.players).filter(p => p.bot && plays(p)).forEach(p => setTimeout(() => {
+      if (S.phase !== "ask" || cur() !== b) return;
+      if (S.settings.mode === "free" && sameName(p.name, b.by)) { if (!S.clue) { S.clue = pick(["Think sunshine and big flavours.", "Goes brilliantly with a Sunday roast.", "Not as far away as you'd think.", "Crisp enough for a summer's day."]); push(); } return; }
+      const pending = S.settings.mode === "pick" && S.bottles.slice(S.idx).some(x => sameName(x.by, p.name));
+      S.answers[p.id] = botAnswer(p, w, S.q, pending); checkAll(); push();
+    }, 2500 + Math.random() * 7000));
+  }
+  let allT = null;
+  function checkAll() {
+    const b = cur();
+    const need = Object.values(S.players).filter(p => plays(p) && alive(p) && !(S.settings.mode === "free" && sameName(p.name, b.by)));
+    clearTimeout(allT);
+    if (need.length && need.every(p => S.answers[p.id])) allT = setTimeout(goReveal, 1800);
+  }
+  function goReveal() {
+    if (S.phase !== "ask") return;
+    const b = cur(), w = wineOf(b), res = {}, stars = [];
+    const mode = S.settings.mode;
+    Object.values(S.players).filter(plays).forEach(p => {
+      const a = S.answers[p.id], own = sameName(p.name, b.by);
+      if (a && a.stars) stars.push(a.stars);
+      if (mode === "free" && own) { res[p.id] = { clue: true, pts: 0, parts: [] }; return; }
+      const r = a ? scoreAns(a, b, w, S.q) : { pts: 0, parts: [], none: true };
+      if (mode === "pick" && b.by) {
+        if (a && a.mine === true) r.parts.push(own ? { k: "mine", label: "Your bottle?", got: "Yes", want: "Yes, it was yours!", pts: 3, max: 3, why: "Spotted it blind" } : { k: "mine", label: "Your bottle?", got: "Yes", want: "No, it was " + b.by + "'s", pts: -1, max: 0, why: "" });
+        else if (own) r.parts.push({ k: "mine", label: "Your bottle?", got: a ? "No" : "—", want: "It was yours!", pts: 0, max: 3, why: "" });
+        r.pts = r.parts.reduce((s, x) => s + x.pts, 0);
+      }
+      res[p.id] = r;
+    });
+    if (mode === "free" && b.by) {
+      const ownP = Object.values(S.players).find(p => sameName(p.name, b.by) && plays(p));
+      if (ownP) {
+        const others = Object.keys(res).filter(id => id !== ownP.id && !res[id].none && !res[id].clue);
+        const avg = others.length ? Math.round(others.reduce((s, id) => s + res[id].pts, 0) / others.length) : 0;
+        res[ownP.id] = { clue: true, pts: avg, parts: [{ k: "clue", label: "Your clue", got: S.clue || "(no clue)", want: "You score the room's average", pts: avg, max: 10, why: "" }] };
+      }
+    }
+    Object.keys(res).forEach(id => { if (S.players[id]) S.players[id].score += res[id].pts; });
+    S.results[S.idx] = { res, stars: stars.length ? Math.round(stars.reduce((s, x) => s + x, 0) / stars.length * 10) / 10 : null, n: b.n };
+    S.phase = "reveal"; push();
+  }
+  function next() { if (S.idx + 1 >= S.bottles.length) return goFinal(); S.idx++; goPour(); }
+  function goFinal() {
+    const ps = Object.values(S.players).filter(plays).sort((a, b) => b.score - a.score);
+    const sums = {}; S.results.forEach(r => r && Object.entries(r.res).forEach(([id, x]) => (x.parts || []).forEach(p => { sums[id] = sums[id] || {}; sums[id][p.k] = (sums[id][p.k] || 0) + p.pts; })));
+    const best = (k, emoji, title, desc) => { const top = ps.map(p => [p, (sums[p.id] || {})[k] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0]; return top ? { emoji, title, name: top[0].name, desc: desc.replace("#", top[1]) } : null; };
+    const awards = [best("aromas", "👃", "Best Nose", "# aroma points"), best("price", "💷", "The Price Is Right", "# price points"), best("country", "🌍", "Globetrotter", "# country points"), best("grape", "🍇", "Grape Guru", "# grape points"), best("region", "🗺️", "Map Reader", "# region points"), best("mine", "🕵️", "Detective", "spotted their own bottle")].filter(Boolean);
+    let fav = null; S.results.forEach((r, i) => { if (r && r.stars && (!fav || r.stars > fav.stars)) { const b = S.bottles[i], w = wineOf(b); fav = { stars: r.stars, n: b.n, name: w.name, by: b.by }; } });
+    S.final = { standings: ps.map(p => ({ id: p.id, name: p.name, score: p.score, color: p.color })), awards, fav };
+    S.phase = "final"; push();
+  }
+  function again() { S.phase = "lobby"; S.idx = -1; S.results = []; S.final = null; S.answers = {}; S.bottles = []; S.photos = {}; Object.values(S.players).forEach(p => p.score = 0); push(); }
+  function cmd(c, m) {
+    if (c === "start" && S.phase === "lobby") startGame();
+    else if (c === "go") goAsk();
+    else if (c === "reveal") goReveal();
+    else if (c === "next" && S.phase === "reveal") next();
+    else if (c === "end") goFinal();
+    else if (c === "again") again();
+    else if (c === "bot") { addBot(); push(); }
+    else if (c === "unbot") { S.order = S.order.filter(id => !(S.players[id] && S.players[id].bot)); Object.keys(S.players).forEach(id => { if (S.players[id].bot) delete S.players[id]; }); push(); }
+    else if (c === "demo") { demoBottles(); push(); }
+    else if (c === "kick" && m && m.who) { delete S.players[m.who]; S.order = S.order.filter(x => x !== m.who); push(); }
+  }
+  // the TV's own "Next" button: does whatever comes next
+  function advance() { ({ lobby: () => cmd("start"), pour: () => cmd("go"), ask: () => cmd("reveal"), reveal: () => cmd("next"), final: () => cmd("again") })[S.phase](); }
+
+  function onMsg(m) {
+    if (!m || !m.id) return;
+    const p = S.players[m.id];
+    if (m.t === "join") { const isNew = !S.players[m.id]; addPlayer(m.id, String(m.name || "Player").slice(0, 16), m.lvl, m.host); if (isNew && m.host && m.mode && S.phase === "lobby" && MODES[m.mode]) S.settings.mode = m.mode; push(); return; }
+    if (!p) { send({ t: "rejoin", to: m.id }); return; }
+    p.seen = now();
+    const boss = p.host || !hostOnline();
+    if (m.t === "hb") return;
+    if (m.t === "lvl" && (m.lvl === "casual" || m.lvl === "proper")) { p.lvl = m.lvl; push(); }
+    if (m.t === "ans" && S.phase === "ask" && m.a) { S.answers[m.id] = Object.assign({}, m.a, { lvl: m.a.lvl || p.lvl }); checkAll(); push(); }
+    if (m.t === "unans" && S.phase === "ask") { delete S.answers[m.id]; clearTimeout(allT); push(); }
+    if (m.t === "clue" && (S.phase === "ask" || S.phase === "pour") && sameName(p.name, (cur() || {}).by)) {
+      const w = wineOf(cur()), text = String(m.text || "").slice(0, 140);
+      const banned = uniq([w.grape, w.country, w.region, w.name].join(" ").toLowerCase().split(/[^a-zà-ÿ]+/).filter(x => x.length >= 4 && !["blend", "with", "south", "north", "valley", "eastern", "western", "central"].includes(x)));
+      const bad = banned.find(x => text.toLowerCase().includes(x));
+      if (bad) { send({ t: "cluebad", to: m.id, word: bad }); return; }
+      S.clue = text; push();
+    }
+    if (m.t === "bottles" && boss && Array.isArray(m.list)) {
+      if (S.phase === "lobby") S.bottles = m.list.slice(0, MAX_TAGS);
+      else m.list.forEach(b => { if (!S.bottles.some(x => x.n === b.n)) S.bottles.push(b); });
+      push();
+    }
+    if (m.t === "photo" && boss && m.n) { S.photos = S.photos || {}; if (m.data) S.photos[m.n] = m.data; else delete S.photos[m.n]; save(); if (S.phase === "reveal") render(); return; }
+    if (m.t === "set" && boss && S.phase === "lobby") { if (m.k === "mode" && MODES[m.v]) S.settings.mode = m.v; if (m.k === "hostPlays") S.settings.hostPlays = !!m.v; push(); }
+    if (m.t === "cmd" && boss) cmd(m.c, m);
+  }
+
+  // ---- drawing ----
+  let lastPhaseKey = "";
+  function render() {
+    const ps = S.order.map(id => S.players[id]).filter(Boolean);
+    const scorers = ps.filter(plays);
+    const head = `<div class="head"><h1 class="logo">Un<i>corked</i></h1><div class="sub">${S.phase === "lobby" ? "" : S.phase === "final" ? "Final scores" : `Wine ${S.idx + 1} of ${S.bottles.length}`} · <span style="opacity:.7">${conn}</span></div></div>`;
+    const plist = (withScore, doneMark) => `<div class="plist">${scorers.map(p => `<div class="pl ${doneMark && S.answers[p.id] ? "done" : ""}" style="opacity:${alive(p) ? 1 : .45}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.lvl === "proper" ? " 🎓" : ""}${withScore ? `<span class="s">${p.score}</span>` : ""}${doneMark && S.answers[p.id] ? " ✓" : ""}</div>`).join("") || `<span class="sub">Nobody yet. Scan the code to join!</span>`}</div>`;
+    let body = "";
+    const ph = S.phase, b = cur(), w = b ? wineOf(b) : null;
+    if (ph === "lobby") {
+      body = `<div class="stage">
+        <div class="panel" style="flex:0 0 auto;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div class="sub">Scan to join</div><div class="qrbig" id="qr-join" style="margin:1.5vh 0"></div><div class="code">${room}</div>
+          <div class="sub" style="margin-top:2vh">🎩 Host: scan for controls</div><div class="qrbig" id="qr-host" style="padding:1vh;margin-top:1vh"></div></div>
+        <div class="panel" style="flex:1;overflow:auto">
+          <h2>Tasters</h2>${plist(false)}
+          <h2 style="margin-top:3vh">Bottles checked in</h2>
+          <div class="plist">${S.bottles.length ? S.bottles.slice().sort((a, c) => a.n - c.n).map(x => `<div class="pl">🍾 #${x.n}</div>`).join("") : `<span class="sub">The host checks each bottle in on their phone as it's bagged.</span>`}</div>
+          <div class="setrow" style="margin-top:3vh"><b>How the bottles arrive</b>${Object.keys(MODES).map(k => `<button class="chip ${S.settings.mode === k ? "on" : ""}" data-mode="${k}">${MODES[k]}</button>`).join("")}</div>
+          <div class="sub" style="font-size:2vh;line-height:1.4">${MODE_NOTE[S.settings.mode]}</div>
+          <div class="setrow"><b>Host</b><button class="chip ${!S.settings.hostPlays ? "on" : ""}" data-hp="0">Just runs it</button><button class="chip ${S.settings.hostPlays ? "on" : ""}" data-hp="1">Plays too (honour system)</button></div>
+          <div class="setrow" style="margin-top:2vh"><button class="btn" id="bot">🤖 Add computer player</button><button class="btn" id="demo">🧪 Demo bottles</button>${ps.some(p => p.bot) ? `<button class="btn" id="unbot">Remove computer players</button>` : ""}
+            <button class="btn gold" id="start" ${scorers.length ? "" : "disabled"}>▶ Start tasting</button></div>
+          <div class="sub" style="font-size:1.9vh">Testing on your own? Add computer players, tap Demo bottles, join on your phone and press Start. Each player picks Casual or Proper (🎓) on their phone.</div>
+        </div></div>`;
+    } else if (ph === "pour" || ph === "ask") {
+      const g = GLOSSARY[Object.keys(GLOSSARY)[tipI % Object.keys(GLOSSARY).length]];
+      body = `<div class="stage">
+        <div class="panel" style="flex:0 0 30%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="height:52vh" class="${ph === "pour" ? "glow" : ""}">${bottleSVG(w.col, { bag: true, n: b.n })}</div><div class="sub" style="margin-top:1.5vh">${COLE[w.col]} ${COLN[w.col]}</div></div>
+        <div class="panel" style="flex:1;display:flex;flex-direction:column;gap:2vh">
+          ${ph === "pour" ? `<div class="sub">Wine number</div><div class="big pop">#${b.n}</div>
+            <h2>Pour about ${S.settings.pour} ml each</h2>
+            <div class="tiptv">👀 <b>Look</b> at the colour against something white &nbsp; 🌀 <b>Swirl</b> &nbsp; 👃 <b>Sniff</b> &nbsp; 👅 <b>Sip</b>, and hold it in your mouth for a moment</div>
+            <div class="sub" style="margin-top:auto">Host: tap “Everyone's poured” when glasses are full. 💧 Water's on the table.</div>`
+          : `<h2>Tasting wine #${b.n}… answers on your phones</h2>
+            ${S.settings.mode === "free" && b.by ? `<div class="sub">Clue from the person who brought it:</div><div class="clue">${S.clue ? "“" + esc(S.clue) + "”" : "…thinking of a clue…"}</div>` : ""}
+            ${plist(false, true)}
+            <div class="panel" style="margin-top:auto;background:rgba(0,0,0,.2)"><div class="sub" style="color:var(--gold);font-weight:800">💡 Wine School: ${esc(g.t)}</div><div class="tiptv">${esc(g.d)}</div></div>`}
+        </div></div>`;
+    } else if (ph === "reveal") {
+      const r = S.results[S.idx] || { res: {} };
+      const rows = scorers.slice().sort((x, y) => ((r.res[y.id] || {}).pts || 0) - ((r.res[x.id] || {}).pts || 0)).map(p => {
+        const x = r.res[p.id] || {}; const good = (x.parts || []).filter(q => q.pts > 0 && q.k !== "mine").map(q => q.label).slice(0, 3);
+        const own = (x.parts || []).find(q => q.k === "mine" && q.pts === 3);
+        return `<div class="scorerow"><span class="dot" style="background:${p.color}"></span><span class="n">${esc(p.name)}${p.lvl === "proper" ? " 🎓" : ""} <span class="sub" style="font-size:2vh">${x.clue ? "gave the clue" : x.none ? "no answer" : good.length ? "✓ " + good.join(", ") : ""}${own ? " · 🕵️ spotted their own!" : ""}</span></span><span class="p">+${x.pts || 0}</span></div>`;
+      }).join("");
+      body = `<div class="stage">
+        <div class="panel" style="flex:0 0 33%;display:flex;flex-direction:column;align-items:center;gap:1.5vh;overflow:hidden">
+          ${(S.photos || {})[b.n] ? `<img class="photo pop" src="${S.photos[b.n]}" alt="">` : `<div style="height:40vh" class="pop">${bottleSVG(w.col, { label: w.name })}</div>`}
+          <div style="text-align:center"><div class="sub">Wine #${b.n} was</div><h2 style="margin:.3vh 0">${esc(w.name)}</h2>${b.by ? `<div class="sub">brought by <b style="color:var(--fg)">${esc(b.by)}</b></div>` : ""}</div>
+          <div class="facts"><b>Grape</b><span>${esc(w.grape)}</span><b>From</b><span>${esc(w.region)}, ${esc(w.country)}</span><b>Style</b><span>${w.body}-bodied${w.oak ? ", oaked" : ", no oak"}${w.sweet ? ", " + w.sweet : ""}</span><b>Smells</b><span>${esc((w.aromas || []).join(", "))}</span><b>Price</b><span>${b.price ? fmtP(b.price) : `usually £${w.price[0]}–£${w.price[1]}`}</span>${b.vintage ? `<b>Vintage</b><span>${esc(b.vintage)}</span>` : ""}${r.stars ? `<b>Rated</b><span>${"★".repeat(Math.round(r.stars))} ${r.stars}</span>` : ""}</div>
+        </div>
+        <div class="panel" style="flex:1;overflow:hidden;display:flex;flex-direction:column">
+          <h2>🎓 Wine School</h2><div class="learn" style="flex:1;overflow:hidden">${(() => { const L = w.learn || {}; return `${L.grape ? `<p><b>🍇 The grape.</b> ${esc(L.grape)}</p>` : ""}${L.place ? `<p><b>🗺️ Place, soil & climate.</b> ${esc(L.place)}</p>` : ""}${L.make ? `<p><b>🪵 Made & aged.</b> ${esc(L.make)}</p>` : ""}${L.spot ? `<p><b>👃 How to spot it.</b> ${esc(L.spot)}</p>` : ""}`; })()}</div>
+        </div>
+        <div class="panel" style="flex:0 0 27%;overflow:hidden"><h2>Points</h2>${rows}</div></div>`;
+    } else if (ph === "final") {
+      const F = S.final || { standings: [], awards: [] };
+      body = `<div class="stage">
+        <div class="panel" style="flex:1"><h2>🏆 Final scores</h2>${F.standings.map((p, i) => `<div class="scorerow"><span style="width:2.2em">${["🥇", "🥈", "🥉"][i] || ord(i + 1)}</span><span class="dot" style="background:${p.color}"></span><span class="n">${esc(p.name)}</span><span class="p">${p.score}</span></div>`).join("")}
+          <div class="sub" style="margin-top:2vh">Taking bottles home? Pick in this order, winner first.</div></div>
+        <div class="panel" style="flex:1"><h2>Awards</h2>${F.awards.map(a => `<div class="award"><span>${a.emoji}</span><span><b>${esc(a.title)}</b>: ${esc(a.name)} <span class="sub">(${esc(a.desc)})</span></span></div>`).join("") || `<div class="sub">No awards this time!</div>`}
+          ${F.fav ? `<h2 style="margin-top:3vh">❤️ Crowd favourite</h2><div class="tiptv"><b>#${F.fav.n} ${esc(F.fav.name)}</b>${F.fav.by ? ` brought by ${esc(F.fav.by)}` : ""}, ${F.fav.stars}★</div>` : ""}
+          <div class="sub" style="margin-top:3vh">Everyone's wines are saved in the 📓 journal on their phone.</div></div></div>`;
+    }
+    const nextLabel = { lobby: "▶ Start", pour: "🍷 Everyone's poured", ask: "🔓 Reveal", reveal: S.idx + 1 >= S.bottles.length ? "🏆 Final scores" : "Next wine ▶", final: "🔁 New game" }[ph];
+    app.innerHTML = head + body + `<div class="tvbtns">${ph !== "lobby" && ph !== "final" ? `<button class="btn" id="endb">End game</button>` : ""}${ph !== "lobby" ? `<button class="btn gold" id="nextb">${nextLabel}</button>` : ""}</div>`;
+    if (ph === "lobby") { qrInto($("#qr-join"), joinUrl, Math.round(innerHeight * .34)); qrInto($("#qr-host"), hostUrl, Math.round(innerHeight * .13)); }
+    const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
+    on("#start", () => cmd("start")); on("#bot", () => cmd("bot")); on("#demo", () => cmd("demo")); on("#unbot", () => cmd("unbot"));
+    on("#nextb", advance); on("#endb", () => { if (confirm("End the game now and show the final scores?")) cmd("end"); });
+    $$("[data-mode]").forEach(x => x.onclick = () => { S.settings.mode = x.dataset.mode; push(); });
+    $$("[data-hp]").forEach(x => x.onclick = () => { S.settings.hostPlays = x.dataset.hp === "1"; push(); });
+    const key = ph + S.idx; if (key !== lastPhaseKey) { lastPhaseKey = key; if (ph === "ask") tipI++; }
+  }
+  addEventListener("keydown", e => { if (e.target.matches("input,textarea")) return; if (e.key === "n" || e.key === "N" || e.key === " ") { e.preventDefault(); advance(); } });
+  setInterval(() => { if (S.phase === "ask") { tipI++; render(); } }, 15000);
+  render();
+  try { link = await connect(room, onMsg, s => { conn = s === "ok" ? "Live" : "Reconnecting…"; render(); }); conn = "Live"; push(); }
+  catch (e) { conn = "Can't connect, check the internet"; render(); }
+}
+
+// ======================================================================
+// PHONE — scorecard, plus host controls
+// ======================================================================
+async function phoneMain(codeRaw) {
+  document.body.className = "ph";
+  const room = cleanCode(codeRaw); if (room.length !== 4) return home();
+  const HOST = P.has("host");
+  // &local=1 testing: each tab is its own player
+  const ss = LOCAL ? { get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } } : ls;
+  const id = ss.get("wine_id", null) || uid(); ss.set("wine_id", id);
+  let me = ss.get("wine_me", null); // {name, lvl}
+  let ST = null, link = null, lastKey = "", draft = null, draftKey = "", locked = false, conn = "Connecting…";
+  const send = m => link && link.send(Object.assign({ id }, m));
+  const plan = (() => { const p = ls.get("wine_plan", null); return p && p.code === room ? p : null; })();
+  const hello = () => me && send({ t: "join", name: me.name, lvl: me.lvl, host: HOST, mode: HOST && plan ? plan.mode : null });
+  // host's bottles live on the host phone and are sent to the TV
+  const HB = "wine_hb_" + room;
+  let bottles = ls.get(HB, []);
+  const sentPh = {};
+  const syncB = all => {
+    send({ t: "bottles", list: bottles.map(b => Object.assign({}, b, { photo: null })) });
+    bottles.forEach(b => { const k = b.photo ? b.photo.length : 0; if (all || sentPh[b.n] !== k) { sentPh[b.n] = k; if (b.photo || all) send({ t: "photo", n: b.n, data: b.photo || null }); } });
+  };
+  const saveB = () => { ls.set(HB, bottles); syncB(false); };
+
+  function joinForm() {
+    lastKey = "join";
+    const j = journal(), ready = readyForProper(j);
+    app.innerHTML = `<div class="home" style="padding-top:5vh"><h1 class="logo">Un<i>corked</i></h1><p class="muted">Game ${esc(room)}${HOST ? " · 🎩 you're the host" : ""}</p>
+      <input id="nm" maxlength="16" placeholder="Your name" value="${esc(me ? me.name : (plan && HOST ? "" : ""))}">
+      <div style="text-align:left"><b>How do you want to play?</b>
+        <div class="opts" style="margin-top:.5em"><button class="opt ${!me || me.lvl !== "proper" ? "on" : ""}" data-l="casual">🙂 Casual<br><small style="font-weight:600">Country, body, smells, price</small></button><button class="opt ${me && me.lvl === "proper" ? "on" : ""}" data-l="proper">🎓 Proper<br><small style="font-weight:600">Grape, region, oak, smells, price</small></button></div>
+        <p class="muted" style="font-size:.85rem">Everyone learns the full story of each wine either way. You can switch any time.${ready ? " <b style='color:var(--gold)'>Your journal says you're ready for Proper!</b>" : ""}</p></div>
+      <button class="btn big gold" id="go">Join</button></div>`;
+    let lvl = me && me.lvl === "proper" ? "proper" : "casual";
+    $$("[data-l]").forEach(b => b.onclick = () => { lvl = b.dataset.l; $$("[data-l]").forEach(x => x.classList.toggle("on", x === b)); });
+    const go = () => { const v = $("#nm").value.trim(); if (!v) return $("#nm").focus(); me = { name: v, lvl }; ss.set("wine_me", me); lastKey = ""; hello(); render(); };
+    $("#go").onclick = go; $("#nm").onkeydown = e => { if (e.key === "Enter") go(); };
+  }
+
+  function onMsg(m) {
+    if (!m) return;
+    if (m.t === "state") {
+      const was = ST; ST = m.st;
+      if (me && !ST.players.some(p => p.id === id)) hello();
+      if (was && (was.phase !== ST.phase || was.idx !== ST.idx)) { if (ST.phase === "pour") buzzPhone([60, 40, 60]); if (ST.phase === "reveal") buzzPhone(120); }
+      if (HOST && ST.phase === "lobby") { const mine = bottles.map(b => b.n).sort((a, b) => a - b).join(","); if (mine !== (ST.tags || []).join(",") && now() - (onMsg.lastSync || 0) > 3000) { onMsg.lastSync = now(); syncB(true); } }
+      render(); return;
+    }
+    if (m.to !== id) return;
+    if (m.t === "rejoin") hello();
+    if (m.t === "cluebad") { toast(`No giveaways! Your clue can't say “${m.word}”.`); buzzPhone(200); }
+  }
+
+  const mine = () => ST && ST.players.find(p => p.id === id);
+  const iPlay = () => { const p = mine(); return p && (!p.host || ST.settings.hostPlays); };
+  const myLvl = () => (mine() || {}).lvl || (me && me.lvl) || "casual";
+  function role() {
+    if (!me) return "join";
+    if (!ST || !mine()) return "wait";
+    const ph = ST.phase;
+    if (ph === "lobby" || ph === "final" || ph === "reveal" || ph === "pour") return ph;
+    if (!iPlay()) return "watch";
+    if (ST.settings.mode === "free" && sameName(me.name, ST.clueBy)) return "clue";
+    return ST.players.find(p => p.id === id).done ? "done" : "ask";
+  }
+
+  function hostBar() {
+    if (!HOST || !ST) return "";
+    const ph = ST.phase, last = ST.idx + 1 >= ST.total;
+    const b = { lobby: `<button class="btn gold" data-cmd="start" ${ST.players.some(p => !p.host || ST.settings.hostPlays) ? "" : "disabled"}>▶ Start tasting</button>`,
+      pour: `<button class="btn gold" data-cmd="go">🍷 Everyone's poured</button>`,
+      ask: `<button class="btn gold" data-cmd="reveal">🔓 Reveal now</button>`,
+      reveal: `<button class="btn gold" data-cmd="next">${last ? "🏆 Final scores" : "Next wine ▶"}</button>`,
+      final: `<button class="btn gold" data-cmd="again">🔁 New game</button>` }[ph] || "";
+    return `<div class="hostbar">${ph !== "lobby" && ph !== "final" ? `<button class="btn" data-cmd="end">End</button>` : ""}${b}</div>`;
+  }
+  function topBar() {
+    const p = mine();
+    return `<div class="top"><h1 class="logo">Un<i>corked</i></h1><div class="row">${p && iPlay() ? `<span class="pill">⭐ ${p.score}</span>` : ""}<span class="pill">${HOST ? "🎩 Host" : esc(me ? me.name : "")}</span></div></div>`;
+  }
+
+  // ---------- host: bottle check-in ----------
+  function guestNames() { return uniq([...(plan ? plan.guests : []), ...(ST ? ST.players.filter(p => !p.host).map(p => p.name) : [])].filter(Boolean)); }
+  function freeTag() { const used = bottles.map(b => b.n); const free = [...Array(MAX_TAGS)].map((_, i) => i + 1).filter(n => !used.includes(n)); return free.length ? pick(free) : null; }
+  function bottlesCard() {
+    const mode = ST.settings.mode;
+    return `<div class="card"><h3>🍾 Bottles (${bottles.length})</h3>
+      ${bottles.slice().sort((a, b) => a.n - b.n).map(b => { const w = wineOf(b); return `<div class="bl"><span class="tagno">${b.n}</span><div style="flex:1"><b>${esc(w ? w.name : "?")}</b><div class="muted" style="font-size:.85rem">${b.by ? "from " + esc(b.by) : "host's bottle"}${b.price ? " · " + fmtP(b.price) : ""}${b.vintage ? " · " + esc(b.vintage) : ""}${b.photo ? " · 📷" : ""}</div></div><button class="btn sm" data-edit="${b.n}">Edit</button></div>`; }).join("") || `<p class="muted">Check each bottle in as you bag it. The app tells you which numbered tag to put on, so nobody else knows which is which.</p>`}
+      <button class="btn big gold" id="checkin" style="margin-top:.7em">➕ Check in a bottle</button>
+      ${mode === "host" && plan && plan.buy && plan.buy.length && !bottles.length ? `<button class="btn big" id="addshop" style="margin-top:.5em">Add my shopping list (${plan.buy.length})</button>` : ""}
+      <button class="btn sm" id="demo" style="margin-top:.7em">🧪 Demo bottles (for testing)</button></div>`;
+  }
+  async function shrink(file, max, q) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", q);
+  }
+  async function readLabel(dataUrl) {
+    const key = localStorage.getItem("ss_key") || localStorage.getItem("wine_gkey") || "";
+    if (!key) throw new Error("NOKEY");
+    const model = localStorage.getItem("wine_gmodel") || localStorage.getItem("ss_mText") || "gemini-3.8-flash";
+    const styles = WINES.map(w => `${w.id} = ${w.name}`).join("; ");
+    const prompt = `You are a friendly sommelier helping with a blind wine tasting game in the UK. Read this wine label photo and reply with JSON only, no other text:
+{"name": short wine name as people would say it (e.g. "Trivento Reserve Malbec"), "producer": string, "grape": main grape or blend (e.g. "Malbec" or "Grenache & Syrah blend"), "country": string, "region": wine region (e.g. "Mendoza"), "col": one of "red","white","rose","fizz", "body": one of "Light","Medium","Full", "oak": true or false (your best judgement for this wine), "vintage": year as a number or null, "aromas": 3 or 4 typical aromas chosen ONLY from this list: ${AROMA_LIST.join(", ")}, "style": the closest id from this list or null: ${styles}, "price": typical UK shop price in pounds as a number, "learn": {"grape": 1-2 sentences about the grape, "place": 1-2 sentences on the region's climate and soil, "make": 1-2 sentences on how it's made and aged, "spot": 1 sentence on how to recognise it by taste}}
+Use British English, keep it friendly and simple for beginners. If you can't read something, make your best sensible guess.`;
+    const b64 = dataUrl.split(",")[1];
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }, { inline_data: { mime_type: "image/jpeg", data: b64 } }] }], generationConfig: { responseMimeType: "application/json", temperature: .2 } }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j.error && j.error.message) || "Gemini error " + r.status);
+    const txt = ((j.candidates || [])[0] || {}).content ? j.candidates[0].content.parts.map(p => p.text || "").join("") : "";
+    return JSON.parse(txt.replace(/^```(json)?|```$/g, "").trim());
+  }
+  function aiToWine(x) {
+    const st = WBY[x.style] || null;
+    const col = ["red", "white", "rose", "fizz"].includes(x.col) ? x.col : st ? st.col : "red";
+    const ar = uniq((x.aromas || []).map(a => AROMA_LIST.find(z => z.toLowerCase() === String(a).toLowerCase())).filter(Boolean));
+    (st ? st.aromas : []).forEach(a => { if (ar.length < 3 && !ar.includes(a)) ar.push(a); });
+    const pr = +x.price > 0 ? [Math.max(3, Math.round(x.price - 2)), Math.round(+x.price + 2)] : st ? st.price : [7, 12];
+    const L = x.learn && x.learn.place ? x.learn : st ? st.learn : {};
+    return { name: x.name || (st ? st.name : "Mystery wine"), grape: x.grape || (st ? st.grape : "?"), country: x.country || (st ? st.country : "?"), region: x.region || (st ? st.region : "?"),
+      col, body: BODIES.includes(x.body) ? x.body : st ? st.body : "Medium", oak: typeof x.oak === "boolean" ? x.oak : st ? st.oak : false, aromas: ar.slice(0, 4), price: pr, learn: L, eg: "", style: st ? st.id : null };
+  }
+  function checkInSheet(editN) {
+    const mode = ST.settings.mode;
+    const old = editN != null ? bottles.find(b => b.n === editN) : null;
+    const d = old ? JSON.parse(JSON.stringify(old)) : { n: null, by: "", catId: null, wine: null, price: "", vintage: "", photo: null };
+    let busy = false;
+    const names = guestNames();
+    const catOpts = sel => ["red", "white", "rose", "fizz"].map(c => `<optgroup label="${COLN[c]}">${WINES.filter(w => w.col === c).map(w => `<option value="${w.id}" ${sel === w.id ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</optgroup>`).join("");
+    function draw() {
+      const w = d.wine;
+      const box = openSheet(`<h3>${old ? "Edit bottle #" + old.n : "Check in a bottle"}</h3>
+        <label>Who brought it?</label><div class="chips">${names.map(n => `<button class="chip ${sameName(d.by, n) ? "on" : ""}" data-by="${esc(n)}">${esc(n)}</button>`).join("")}<button class="chip ${!d.by ? "on" : ""}" data-by="">🎩 Host / nobody</button></div>
+        <input id="byx" placeholder="…or type a name" value="${esc(names.some(n => sameName(n, d.by)) ? "" : d.by)}" style="margin-top:.5em">
+        ${mode === "free" ? `
+          <label>The wine</label>
+          <button class="btn big wine" id="snap">${busy ? "⏳ Reading the label…" : "📷 Snap the label"}</button>
+          <p class="muted" style="font-size:.85rem;margin:.4em 0">Gemini reads it and fills everything in. Check it looks right.</p>
+          ${d.photo ? `<img src="${d.photo}" style="max-height:120px;border-radius:10px;display:block;margin:.4em 0">` : ""}
+          <label>…or pick the closest style</label><select id="style"><option value="">Choose…</option>${catOpts(w && w.style)}</select>
+          ${w ? `<label>Name</label><input id="f_name" value="${esc(w.name)}">
+            <div class="row"><div style="flex:1"><label>Grape</label><input id="f_grape" value="${esc(w.grape)}"></div><div style="flex:1"><label>Colour</label><select id="f_col">${Object.keys(COLN).map(k => `<option value="${k}" ${w.col === k ? "selected" : ""}>${COLN[k]}</option>`).join("")}</select></div></div>
+            <div class="row"><div style="flex:1"><label>Country</label><input id="f_country" value="${esc(w.country)}"></div><div style="flex:1"><label>Region</label><input id="f_region" value="${esc(w.region)}"></div></div>
+            <div class="row"><div style="flex:1"><label>Body</label><select id="f_body">${BODIES.map(x => `<option ${w.body === x ? "selected" : ""}>${x}</option>`).join("")}</select></div><div style="flex:1"><label>Oak</label><select id="f_oak"><option value="1" ${w.oak ? "selected" : ""}>Oaked</option><option value="0" ${!w.oak ? "selected" : ""}>No oak</option></select></div></div>
+            <label>Aromas (pick 3–4)</label><div class="chips">${AROMA_LIST.map(a => `<button class="chip ${w.aromas.includes(a) ? "on" : ""}" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div>` : ""}`
+        : `<label>Which wine is it?</label><select id="cat"><option value="">Choose…</option>${catOpts(d.catId)}</select>
+          ${mode === "pick" && plan && d.by && plan.assign[names.find(n => sameName(n, d.by)) || d.by] ? `<p class="muted" style="font-size:.85rem">Picked from the plan for ${esc(d.by)}. Change it if they brought something else.</p>` : ""}
+          <label>Label photo (optional, shown at the reveal)</label><button class="btn" id="snap">${d.photo ? "📷 Retake photo" : "📷 Add a photo"}</button>
+          ${d.photo ? `<img src="${d.photo}" style="max-height:120px;border-radius:10px;display:block;margin:.4em 0">` : ""}`}
+        <div class="row"><div style="flex:1"><label>Price paid (optional)</label><input id="price" type="number" inputmode="decimal" step="0.01" placeholder="£" value="${esc(d.price || "")}"></div>
+          <div style="flex:1"><label>Vintage (optional)</label><input id="vint" type="number" inputmode="numeric" placeholder="e.g. 2022" value="${esc(d.vintage || "")}"></div></div>
+        <input type="file" id="file" accept="image/*" capture="environment" hidden>
+        <div class="row" style="margin-top:1em">${old ? `<button class="btn" id="del">🗑️ Remove</button>` : `<button class="btn" data-close>Cancel</button>`}<button class="btn gold" id="save" style="flex:1">${old ? "Save" : "Save & get tag number"}</button></div>`);
+      const keep = () => { // copy typed fields into d before re-drawing
+        const v = s => { const e = box.querySelector(s); return e ? e.value : null; };
+        if (v("#byx")) d.by = v("#byx").trim();
+        d.price = v("#price") ? +v("#price") : ""; d.vintage = v("#vint") ? +v("#vint") : "";
+        if (v("#cat") != null) d.catId = v("#cat") || null;
+        if (d.wine && v("#f_name") != null) Object.assign(d.wine, { name: v("#f_name"), grape: v("#f_grape"), col: v("#f_col"), country: v("#f_country"), region: v("#f_region"), body: v("#f_body"), oak: v("#f_oak") === "1" });
+      };
+      box.querySelectorAll("[data-by]").forEach(b => b.onclick = () => {
+        keep(); d.by = b.dataset.by;
+        if (mode === "pick" && plan) { const g = plan.guests.find(n => sameName(n, d.by)); if (g && plan.assign[g]) d.catId = plan.assign[g]; }
+        draw();
+      });
+      box.querySelectorAll("[data-ar]").forEach(b => b.onclick = () => { keep(); const a = b.dataset.ar, L = d.wine.aromas; const i = L.indexOf(a); if (i >= 0) L.splice(i, 1); else if (L.length < 4) L.push(a); draw(); });
+      const st = box.querySelector("#style"); if (st) st.onchange = () => { keep(); const s = WBY[st.value]; if (s) d.wine = { name: s.name, grape: s.grape, country: s.country, region: s.region, col: s.col, body: s.body, oak: s.oak, aromas: s.aromas.slice(), price: s.price, learn: s.learn, eg: s.eg, style: s.id }; draw(); };
+      box.querySelector("#snap").onclick = () => { keep(); box.querySelector("#file").click(); };
+      box.querySelector("#file").onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        d.photo = await shrink(f, 420, .62);
+        if (mode !== "free") return draw();
+        busy = true; draw();
+        try { const big = await shrink(f, 1100, .8); const x = await readLabel(big); d.wine = aiToWine(x); if (!d.vintage && x.vintage) d.vintage = x.vintage; toast("Label read ✓ Check it looks right"); }
+        catch (err) {
+          if (err.message === "NOKEY") { busy = false; keySheet(() => checkInSheet(editN)); return; }
+          toast("Couldn't read it: " + err.message.slice(0, 80) + ". Pick the closest style instead.");
+        }
+        busy = false; draw();
+      };
+      const del = box.querySelector("#del"); if (del) del.onclick = () => { if (!confirm("Remove bottle #" + old.n + "?")) return; bottles = bottles.filter(b => b.n !== old.n); saveB(); closeSheet(); render(true); };
+      box.querySelector("#save").onclick = () => {
+        keep();
+        if (mode === "free") { if (!d.wine) return toast("Snap the label or pick the closest style first"); if (d.wine.aromas.length < 2) return toast("Pick at least 2 aromas"); d.catId = null; }
+        else { if (!d.catId) return toast("Choose which wine it is"); d.wine = null; }
+        const out = { n: old ? old.n : freeTag(), by: d.by || "", catId: d.catId, wine: d.wine, price: d.price || null, vintage: d.vintage || null, photo: d.photo || null };
+        if (out.n == null) return toast("All " + MAX_TAGS + " tags are used");
+        bottles = bottles.filter(b => b.n !== out.n).concat(out); saveB();
+        if (old) { closeSheet(); render(true); return; }
+        openSheet(`<h3 style="text-align:center">Stick this tag on it</h3><div class="bigtag pop">${out.n}</div><p class="muted" style="text-align:center">Bag it up, tie on tag <b>#${out.n}</b>, and put it with the others. Keep it secret!</p><button class="btn big gold" data-close>Done</button>`);
+        render(true);
+      };
+    }
+    draw();
+  }
+  function keySheet(after) {
+    const box = openSheet(`<h3>🔑 Gemini key</h3><p class="muted">To read wine labels, paste your Gemini API key. It's saved on this phone only (Style Studio's key is used automatically if you've saved it on this phone).</p>
+      <input id="gk" placeholder="Paste your key" autocomplete="off"><label>Model (leave as it is unless Google renames it)</label><input id="gm" value="${esc(localStorage.getItem("wine_gmodel") || localStorage.getItem("ss_mText") || "gemini-3.8-flash")}">
+      <button class="btn big gold" id="gks" style="margin-top:1em">Save</button>`);
+    box.querySelector("#gks").onclick = () => { const k = box.querySelector("#gk").value.trim(); if (!k) return; localStorage.setItem("wine_gkey", k); localStorage.setItem("wine_gmodel", box.querySelector("#gm").value.trim() || "gemini-3.8-flash"); closeSheet(); after && after(); };
+  }
+
+  // ---------- the answer form ----------
+  function freshDraft() { return { lvl: myLvl(), country: null, grape: null, region: null, body: null, oak: null, aromas: [], price: null, stars: 0, mine: null }; }
+  function askHTML() {
+    const q = ST.q, d = draft, pro = d.lvl === "proper", ao = pro ? q.aP : q.aC;
+    const optBtns = (k, list, cls) => `<div class="opts ${cls || ""}">${list.map(v => `<button class="opt ${d[k] === v ? "on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`).join("")}</div>`;
+    const pending = ST.settings.mode === "pick" && (ST.pending || []).some(n => sameName(n, me.name));
+    return `
+      <div class="row" style="justify-content:space-between;margin:.4em 0"><div><div class="muted" style="font-size:.85rem">Wine</div><div class="serif" style="font-size:2.4rem;font-weight:800;line-height:1">#${ST.cur.n} <span style="font-size:1.4rem">${COLE[ST.cur.col]}</span></div></div>
+        <div class="chips"><button class="chip ${!pro ? "on" : ""}" data-lvl="casual">🙂 Casual</button><button class="chip ${pro ? "on" : ""}" data-lvl="proper">🎓 Proper</button></div></div>
+      ${pro ? `<div class="q"><h4>🍇 Which grape? ${tipBtn("grape")}<small>3 pts</small></h4>${optBtns("grape", q.grapes)}</div>
+        <div class="q"><h4>🗺️ Which region? ${tipBtn("region")}<small>2 pts</small></h4>${optBtns("region", q.regions)}<p class="muted" style="font-size:.8rem;margin:.3em 0 0">Right country but wrong region still gets 1.</p></div>`
+      : `<div class="q"><h4>🌍 Which country? ${tipBtn("world")}<small>3 pts</small></h4>${optBtns("country", q.countries)}</div>`}
+      <div class="q"><h4>💪 How full-bodied? ${tipBtn("body")}<small>${pro ? 1 : 2} pt${pro ? "" : "s"}</small></h4>${optBtns("body", BODIES, "three")}</div>
+      ${pro ? `<div class="q"><h4>🪵 Oaked or not? ${tipBtn("oak")}<small>1 pt</small></h4><div class="opts"><button class="opt ${d.oak === true ? "on" : ""}" data-oak="1">Oaked</button><button class="opt ${d.oak === false ? "on" : ""}" data-oak="0">No oak</button></div></div>` : ""}
+      <div class="q"><h4>👃 Pick 3 smells ${tipBtn("aroma")}<small>${pro ? "2" : "3"} pts</small></h4><div class="chips">${ao.map(a => `<button class="chip ${d.aromas.includes(a) ? "on" : ""}" data-ar="${esc(a)}">${esc(a)}</button>`).join("")}</div></div>
+      <div class="q"><h4>💷 What did it cost? ${tipBtn("price")}<small>${pro ? 1 : 2} pt${pro ? "" : "s"}</small></h4><div class="price"><input type="range" id="pr" min="4" max="${q.pmax}" step="1" value="${d.price == null ? 10 : d.price}"><b id="prv">${d.price == null ? "?" : "£" + d.price}</b></div></div>
+      ${pending ? `<div class="q card" style="margin:1em 0"><h4>🕵️ Is this the bottle you brought?<small>+3 / −1</small></h4><div class="opts"><button class="opt ${d.mine === true ? "on" : ""}" data-mine="1">Yes, it's mine!</button><button class="opt ${d.mine !== true ? "on" : ""}" data-mine="0">No</button></div></div>` : ""}
+      <div class="q"><h4>❤️ Do you like it?<small>no points</small></h4><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button class="${d.stars >= n ? "on" : ""}" data-star="${n}">⭐</button>`).join("")}</div></div>
+      <button class="btn big gold" id="lock" style="margin-top:.6em">🔒 Lock in my answers</button>`;
+  }
+  function bindAsk() {
+    const d = draft, re = () => { const y = scrollY; app.querySelector("#form").innerHTML = askHTML(); bindAsk(); scrollTo(0, y); };
+    $$("[data-k]").forEach(b => b.onclick = () => { d[b.dataset.k] = b.dataset.v; re(); });
+    $$("[data-oak]").forEach(b => b.onclick = () => { d.oak = b.dataset.oak === "1"; re(); });
+    $$("[data-mine]").forEach(b => b.onclick = () => { d.mine = b.dataset.mine === "1" ? true : null; re(); });
+    $$("[data-star]").forEach(b => b.onclick = () => { d.stars = +b.dataset.star; re(); });
+    $$("#form [data-ar]").forEach(b => b.onclick = () => { const a = b.dataset.ar, i = d.aromas.indexOf(a); if (i >= 0) d.aromas.splice(i, 1); else { if (d.aromas.length >= 3) d.aromas.shift(); d.aromas.push(a); } re(); });
+    $$("[data-lvl]").forEach(b => b.onclick = () => { d.lvl = b.dataset.lvl; me.lvl = d.lvl; ss.set("wine_me", me); send({ t: "lvl", lvl: d.lvl }); re(); });
+    const pr = $("#pr"); if (pr) pr.oninput = () => { d.price = +pr.value; $("#prv").textContent = "£" + d.price; };
+    $("#lock").onclick = () => {
+      const miss = d.lvl === "proper" ? (!d.grape ? "the grape" : !d.region ? "the region" : !d.body ? "the body" : d.oak == null ? "oak" : null) : (!d.country ? "the country" : !d.body ? "the body" : null);
+      if (miss) return toast("Have a guess at " + miss + " first");
+      if (d.aromas.length < 1) return toast("Pick at least one smell");
+      if (d.price == null) return toast("Slide to guess the price");
+      send({ t: "ans", a: d }); buzzPhone(40); locked = true; lastKey = ""; render();
+    };
+  }
+
+  // ---------- journal ----------
+  function saveJournal() {
+    const R = ST.reveal; if (!R) return;
+    const k = room + "-" + ST.idx + "-" + R.n + "-" + R.wine.name; const seen = ls.get("wine_jseen", []);
+    if (seen.includes(k)) return;
+    const r = R.res[id]; if (!r || r.none) return;
+    const j = journal();
+    j.push({ d: Date.now(), name: R.wine.name, grape: R.wine.grape, country: R.wine.country, region: R.wine.region, col: R.wine.col, vintage: R.vintage, price: R.price, by: R.by, pts: r.pts, max: r.clue ? 10 : 10, lvl: draft && draft.lvl || myLvl(), stars: draft ? draft.stars : 0, parts: (r.parts || []).map(p => ({ k: p.k, pts: p.pts, max: p.max })) });
+    ls.set("wine_journal", j.slice(-300)); seen.push(k); ls.set("wine_jseen", seen.slice(-500));
+  }
+
+  // ---------- drawing ----------
+  function render(force) {
+    const r = role();
+    if (r === "join") return joinForm();
+    const ph = ST ? ST.phase : "";
+    // the answer form: keep it while it's being filled in
+    if (r === "ask") {
+      const k = "ask-" + ST.idx;
+      if (draftKey !== k) { draft = freshDraft(); draftKey = k; locked = false; }
+      if (lastKey === k && !force) { const t = $("#hbar"); if (t) t.innerHTML = hostBar(); return; }
+      lastKey = k;
+      app.innerHTML = `<div class="wrap">${topBar()}<div id="form">${askHTML()}</div></div><div id="hbar">${hostBar()}</div>`;
+      bindAsk(); bindHost(); return;
+    }
+    const key = r + "|" + JSON.stringify([ph, ST && ST.idx, ST && ST.players, ST && ST.settings, ST && ST.tags, ST && ST.clue, bottles.length]);
+    if (key === lastKey && !force) return; lastKey = key;
+    let body = "";
+    if (r === "wait") body = `<div class="card" style="text-align:center"><h3>Joining game ${esc(room)}…</h3><p class="muted">${conn}</p></div>`;
+    else if (r === "lobby") {
+      const others = ST.players.filter(p => !p.host || ST.settings.hostPlays);
+      body = `<div class="card"><h3>${HOST ? "🎩 You're hosting" : "You're in! 🍷"}</h3>
+          <p class="muted" style="margin:.2em 0 .6em">${HOST ? "Check the bottles in as they arrive, then press Start." : ST.settings.mode === "pick" || ST.settings.mode === "free" ? "Hand your bottle to the host to bag up, and don't peek at the numbers!" : "The host has the bottles ready. Grab a glass!"}</p>
+          ${!HOST || ST.settings.hostPlays ? `<b>How are you playing?</b><div class="opts" style="margin-top:.4em"><button class="opt ${myLvl() !== "proper" ? "on" : ""}" data-lv="casual">🙂 Casual</button><button class="opt ${myLvl() === "proper" ? "on" : ""}" data-lv="proper">🎓 Proper</button></div>
+          ${readyForProper(journal()) && myLvl() !== "proper" ? `<p style="font-size:.9rem">🎓 Your journal says you're ready to try Proper!</p>` : ""}` : ""}</div>
+        ${HOST ? `<div class="card"><h3>Settings</h3><div class="chips">${Object.keys(MODES).map(k => `<button class="chip ${ST.settings.mode === k ? "on" : ""}" data-mode="${k}">${MODES[k]}</button>`).join("")}</div>
+          <p class="muted" style="font-size:.85rem">${MODE_NOTE[ST.settings.mode]}</p>
+          <div class="chips"><button class="chip ${!ST.settings.hostPlays ? "on" : ""}" data-hp="0">I'm just running it</button><button class="chip ${ST.settings.hostPlays ? "on" : ""}" data-hp="1">I'm playing too</button></div>
+          ${ST.settings.hostPlays ? `<p class="muted" style="font-size:.85rem">Honour system: you've seen the bottles, so no peeking at your memory!</p>` : ""}
+          <div class="chips" style="margin-top:.6em"><button class="chip" data-cmd="bot">🤖 Add computer player</button>${ST.players.some(p => p.bot) ? `<button class="chip" data-cmd="unbot">Remove computer players</button>` : ""}</div></div>
+          ${bottlesCard()}` : ""}
+        <div class="card"><h3>Tasters (${others.length})</h3>${others.map(p => `<div class="bl"><span class="dot" style="background:${p.color}"></span><b style="flex:1">${esc(p.name)}</b><span class="muted">${p.lvl === "proper" ? "🎓 Proper" : "🙂 Casual"}</span></div>`).join("") || `<p class="muted">Waiting for people to join…</p>`}</div>
+        <div class="card"><h3>👃 How to taste</h3><div class="steps"><div><b>👀 Look</b>Tilt it against something white. Deep or pale? Purple (young) or brick (older)?</div><div><b>🌀 Swirl</b>Wakes up the smells. Look for “legs” running down: more legs = more alcohol.</div><div><b>👃 Sniff</b>Short sniffs. Fruit? Flowers? Spice? Wood?</div><div><b>👅 Sip</b>Is it mouth-watering (acid)? Does it dry your gums (tannin)? Heavy or light?</div></div></div>`;
+    } else if (r === "pour") {
+      body = `<div class="card" style="text-align:center"><div class="muted">Wine number</div><div class="serif pop" style="font-size:5rem;font-weight:800;line-height:1">#${ST.cur.n}</div><p>${COLE[ST.cur.col]} Pour about ${ST.settings.pour} ml</p></div>
+        ${ST.settings.mode === "free" && sameName(me.name, ST.clueBy) ? `<div class="card"><h3>🤫 Psst… this one's yours!</h3><p class="muted">Don't let on. When tasting starts you'll write a clue instead of answering.</p></div>` : ""}
+        <div class="card"><h3>👃 Before you answer</h3><div class="steps"><div><b>👀 Look</b>Deep colour often means a thick-skinned grape or a hot place.</div><div><b>🌀 Swirl</b>Give it 10 seconds of swirling.</div><div><b>👃 Sniff</b>First thought is usually right.</div><div><b>👅 Sip</b>Hold it, then think: light, medium or full?</div></div></div>`;
+    } else if (r === "clue") {
+      body = `<div class="card"><h3>🤫 Wine #${ST.cur.n} is your bottle!</h3><p class="muted">Write a clue for everyone. You can't name the grape, country or region, so be cunning. You'll score the room's average, so a good clue pays!</p>
+        <textarea id="cl" maxlength="140" placeholder="e.g. Tastes like a summer holiday by the sea">${esc(ST.clue || "")}</textarea><button class="btn big gold" id="cls" style="margin-top:.6em">${ST.clue ? "Update clue" : "Send clue to the TV"}</button>
+        ${ST.clue ? `<p class="muted">On the TV: “${esc(ST.clue)}”</p>` : ""}</div>`;
+    } else if (r === "done") {
+      body = `<div class="card" style="text-align:center"><h3>🔒 Locked in!</h3><p class="muted">Waiting for everyone else…</p>
+        <div class="chips" style="justify-content:center">${ST.players.filter(p => !p.host || ST.settings.hostPlays).map(p => `<span class="chip ${p.done ? "on" : ""}">${p.done ? "✓ " : ""}${esc(p.name)}</span>`).join("")}</div>
+        <button class="btn" id="unlock" style="margin-top:1em">✏️ Change my answers</button></div>`;
+    } else if (r === "watch") {
+      body = `<div class="card" style="text-align:center"><h3>Wine #${ST.cur.n}</h3><p class="muted">Tasting in progress. ${ST.players.filter(p => p.done).length} of ${ST.players.filter(p => !p.host || ST.settings.hostPlays).length} answered.</p>
+        <div class="chips" style="justify-content:center">${ST.players.filter(p => !p.host || ST.settings.hostPlays).map(p => `<span class="chip ${p.done ? "on" : ""}">${p.done ? "✓ " : ""}${esc(p.name)}</span>`).join("")}</div></div>`;
+    } else if (r === "reveal") {
+      const R = ST.reveal, w = R.wine, x = R.res[id];
+      saveJournal();
+      body = `<div class="card" style="text-align:center"><div class="muted">Wine #${R.n} was…</div><h3 style="font-size:1.6rem;margin:.2em 0">${COLE[w.col]} ${esc(w.name)}</h3>${R.by ? `<div class="muted">brought by <b style="color:var(--fg)">${esc(R.by)}</b></div>` : ""}
+          ${x ? `<div class="serif" style="font-size:2.6rem;font-weight:800;color:var(--gold);margin-top:.2em">+${x.pts}</div>` : ""}</div>
+        ${x && (x.parts || []).length ? `<div class="card"><h3>Your answers</h3>${x.parts.map(p => `<div class="res"><span class="ic">${p.pts > 0 ? (p.pts >= p.max ? "✅" : "🟡") : p.pts < 0 ? "❌" : p.max ? "❌" : "•"}</span><div><b>${esc(p.label)}</b><div class="muted" style="font-size:.88rem">You: ${esc(p.got)}<br>Answer: ${esc(p.want)}${p.why ? `<br><i>${esc(p.why)}</i>` : ""}</div></div><span class="pts">${p.pts > 0 ? "+" : ""}${p.pts}${p.max ? "/" + p.max : ""}</span></div>`).join("")}</div>` : x && x.none ? `<div class="card"><p class="muted">No answer this time.</p></div>` : ""}
+        <div class="card"><h3>📋 The facts</h3><div class="facts"><b>Grape</b><span>${esc(w.grape)}</span><b>Region</b><span>${esc(w.region)}</span><b>Country</b><span>${esc(w.country)} (${WINES.some(z => z.country === w.country && z.world === "New") ? "New World" : "Old World"})</span><b>Body</b><span>${w.body}</span><b>Oak</b><span>${w.oak ? "Yes, oak-aged" : "No oak"}</span>${w.sweet ? `<b>Sweetness</b><span>${w.sweet}</span>` : ""}<b>Smells</b><span>${esc((w.aromas || []).join(", "))}</span><b>Price</b><span>${R.price ? fmtP(R.price) : `usually £${w.price[0]}–£${w.price[1]}`}</span>${R.vintage ? `<b>Vintage</b><span>${esc(R.vintage)}</span>` : ""}</div></div>
+        <div class="card"><h3>🎓 Wine School</h3>${learnHTML(w)}<p style="font-size:.85rem" class="muted">Saved to your 📓 journal.</p></div>`;
+    } else if (r === "final") {
+      const F = ST.final || { standings: [], awards: [] }; const pos = F.standings.findIndex(p => p.id === id);
+      const j = journal();
+      body = `<div class="card" style="text-align:center">${pos >= 0 ? `<div style="font-size:3rem">${["🥇", "🥈", "🥉"][pos] || "🍷"}</div><h3>You came ${ord(pos + 1)} with ${F.standings[pos].score} points</h3>` : `<h3>🏆 That's a wrap!</h3>`}</div>
+        <div class="card"><h3>Final scores</h3>${F.standings.map((p, i) => `<div class="bl"><b style="width:2em">${i + 1}</b><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}</span><b>${p.score}</b></div>`).join("")}
+          <p class="muted" style="font-size:.85rem">Taking bottles home? Winner picks first.</p></div>
+        ${F.awards.length ? `<div class="card"><h3>Awards</h3>${F.awards.map(a => `<p style="margin:.4em 0">${a.emoji} <b>${esc(a.title)}</b>: ${esc(a.name)}</p>`).join("")}${F.fav ? `<p>❤️ <b>Crowd favourite</b>: #${F.fav.n} ${esc(F.fav.name)} (${F.fav.stars}★)</p>` : ""}</div>` : ""}
+        <div class="card"><h3>📓 Your wine journey</h3>${levelHTML()}${myLvl() !== "proper" && readyForProper(j) ? `<p>🎓 <b>You're ready for Proper mode next time!</b> You'll guess the grape and region.</p>` : ""}<a class="btn" href="${BASE}?school=journal${LOC}" target="_blank" style="margin-top:.8em">Open my journal</a></div>`;
+    }
+    app.innerHTML = `<div class="wrap">${topBar()}${body}</div><div id="hbar">${hostBar()}</div>`;
+    // bind
+    $$("[data-lv]").forEach(b => b.onclick = () => { me.lvl = b.dataset.lv; ss.set("wine_me", me); send({ t: "lvl", lvl: me.lvl }); });
+    $$("[data-mode]").forEach(b => b.onclick = () => send({ t: "set", k: "mode", v: b.dataset.mode }));
+    $$("[data-hp]").forEach(b => b.onclick = () => send({ t: "set", k: "hostPlays", v: b.dataset.hp === "1" }));
+    const on = (s, f) => { const e = $(s); if (e) e.onclick = f; };
+    on("#checkin", () => checkInSheet());
+    $$("[data-edit]").forEach(b => b.onclick = () => checkInSheet(+b.dataset.edit));
+    on("#demo", () => { const ws = shuffle(WINES.filter(w => w.col === "red" || w.col === "white")).slice(0, 4); const names = shuffle(guestNames().concat(ST.players.filter(p => p.bot).map(p => p.name))); bottles = ws.map((w, i) => ({ n: null, catId: w.id, by: ST.settings.mode === "host" ? "" : names[i] || "", price: null, vintage: null })); bottles.forEach(b => b.n = freeTag()); saveB(); render(true); });
+    on("#addshop", () => { bottles = []; plan.buy.forEach(idw => bottles.push({ n: freeTag(), catId: idw, by: "", price: null, vintage: null })); saveB(); render(true); });
+    on("#cls", () => { const t = $("#cl").value.trim(); if (t) { send({ t: "clue", text: t }); toast("Sent!"); } });
+    on("#unlock", () => { send({ t: "unans" }); locked = false; lastKey = ""; });
+    bindHost();
+  }
+  function bindHost() {
+    $$("[data-cmd]").forEach(b => b.onclick = () => {
+      const c = b.dataset.cmd;
+      if (c === "end" && !confirm("End the game now and show the final scores?")) return;
+      if (c === "again") { if (!confirm("Start a new game? (Bottles are cleared.)")) return; bottles = []; ls.set(HB, bottles); }
+      send({ t: "cmd", c }); buzzPhone(30);
+    });
+  }
+
+  render();
+  try { link = await connect(room, onMsg, s => { conn = s === "ok" ? "Live" : "Reconnecting…"; }); conn = "Live"; hello(); }
+  catch (e) { conn = "Can't connect. Check your internet and reload."; render(true); }
+  setInterval(() => send({ t: "hb" }), 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) hello(); });
+}
+</script>
+</body>
+</html>

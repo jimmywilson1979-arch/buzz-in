@@ -999,7 +999,7 @@ Use British English, keep it friendly and simple for beginners. If you can't rea
   // ---------- drawing ----------
   function render(force) {
     const r = role();
-    if (r === "join") return joinForm();
+    if (r === "join") { if (lastKey === "join" && !force) return; return joinForm(); }
     const ph = ST ? ST.phase : "";
     // the answer form: keep it while it's being filled in
     if (r === "ask") {
@@ -1010,7 +1010,7 @@ Use British English, keep it friendly and simple for beginners. If you can't rea
       app.innerHTML = `<div class="wrap">${topBar()}<div id="form">${askHTML()}</div></div><div id="hbar">${hostBar()}</div>`;
       bindAsk(); bindHost(); return;
     }
-    const key = r + "|" + JSON.stringify([ph, ST && ST.idx, ST && ST.players, ST && ST.settings, ST && ST.tags, ST && ST.clue, bottles.length]);
+    const key = r === "clue" ? "clue|" + ST.idx + "|" + ST.clue : r + "|" + JSON.stringify([ph, ST && ST.idx, ST && ST.players, ST && ST.settings, ST && ST.tags, ST && ST.clue, bottles.length]);
     if (key === lastKey && !force) return; lastKey = key;
     let body = "";
     if (r === "wait") body = `<div class="card" style="text-align:center"><h3>Joining game ${esc(room)}…</h3><p class="muted">${conn}</p></div>`;

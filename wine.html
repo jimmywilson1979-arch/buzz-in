@@ -194,6 +194,20 @@ sheet.addEventListener("click", e => { if (e.target === sheet || e.target.closes
 function tipSheet(k) { const g = GLOSSARY[k]; if (g) openSheet(`<h3>💡 ${esc(g.t)}</h3><p style="line-height:1.5">${esc(g.d)}</p><button class="btn gold big" data-close>Got it</button>`); }
 document.addEventListener("click", e => { const t = e.target.closest("[data-tip]"); if (t) { e.preventDefault(); e.stopPropagation(); tipSheet(t.dataset.tip); } }, true);
 const tipBtn = k => `<button class="tip" data-tip="${k}" title="What does this mean?">💡</button>`;
+// ⛶ full screen (TV and phones). Hidden where the browser can't do it (e.g. iPhone).
+const fsOK = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFS() {
+  try {
+    if (isFS()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const e = document.documentElement; const r = (e.requestFullscreen || e.webkitRequestFullscreen).call(e, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => { }); }
+  } catch (e) { }
+}
+const fsLabel = short => isFS() ? (short ? "⤢" : "⤢ Exit full screen") : (short ? "⛶" : "⛶ Full screen");
+const fsBtn = (cls, short) => fsOK() ? `<button class="${cls || "pill"} fsb" data-fs ${short ? "data-short" : ""} title="Full screen">${fsLabel(short)}</button>` : "";
+document.addEventListener("click", e => { if (e.target.closest("[data-fs]")) { e.preventDefault(); toggleFS(); } });
+const fsSync = () => $$(".fsb").forEach(b => b.textContent = fsLabel(b.hasAttribute("data-short")));
+document.addEventListener("fullscreenchange", fsSync); document.addEventListener("webkitfullscreenchange", fsSync);
 function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
 
 // a wine bottle drawing. bag = wrapped in a paper bag with a numbered tag
@@ -663,7 +677,7 @@ async function tvMain() {
   function render() {
     const ps = S.order.map(id => S.players[id]).filter(Boolean);
     const scorers = ps.filter(plays);
-    const head = `<div class="head"><h1 class="logo">Un<i>corked</i></h1><div class="sub">${S.phase === "lobby" ? "" : S.phase === "final" ? "Final scores" : `Wine ${S.idx + 1} of ${S.bottles.length}`} · <span style="opacity:.7">${conn}</span></div></div>`;
+    const head = `<div class="head"><h1 class="logo">Un<i>corked</i></h1><div class="row" style="gap:1.4vw"><div class="sub">${S.phase === "lobby" ? "" : S.phase === "final" ? "Final scores" : `Wine ${S.idx + 1} of ${S.bottles.length}`} · <span style="opacity:.7">${conn}</span></div>${fsBtn("btn sm")}</div></div>`;
     const plist = (withScore, doneMark) => `<div class="plist">${scorers.map(p => `<div class="pl ${doneMark && S.answers[p.id] ? "done" : ""}" style="opacity:${alive(p) ? 1 : .45}"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.lvl === "proper" ? " 🎓" : ""}${withScore ? `<span class="s">${p.score}</span>` : ""}${doneMark && S.answers[p.id] ? " ✓" : ""}</div>`).join("") || `<span class="sub">Nobody yet. Scan the code to join!</span>`}</div>`;
     let body = "";
     const ph = S.phase, b = cur(), w = b ? wineOf(b) : null;
@@ -733,7 +747,7 @@ async function tvMain() {
     $$("[data-hp]").forEach(x => x.onclick = () => { S.settings.hostPlays = x.dataset.hp === "1"; push(); });
     const key = ph + S.idx; if (key !== lastPhaseKey) { lastPhaseKey = key; if (ph === "ask") tipI++; }
   }
-  addEventListener("keydown", e => { if (e.target.matches("input,textarea")) return; if (e.key === "n" || e.key === "N" || e.key === " ") { e.preventDefault(); advance(); } });
+  addEventListener("keydown", e => { if (e.target.matches("input,textarea")) return; if (e.key === "f" || e.key === "F") return toggleFS(); if (e.key === "n" || e.key === "N" || e.key === " ") { e.preventDefault(); advance(); } });
   setInterval(() => { if (S.phase === "ask") { tipI++; render(); } }, 15000);
   render();
   try { link = await connect(room, onMsg, s => { conn = s === "ok" ? "Live" : "Reconnecting…"; render(); }); conn = "Live"; push(); }
@@ -773,7 +787,7 @@ async function phoneMain(codeRaw) {
       <div style="text-align:left"><b>How do you want to play?</b>
         <div class="opts" style="margin-top:.5em"><button class="opt ${!me || me.lvl !== "proper" ? "on" : ""}" data-l="casual">🙂 Casual<br><small style="font-weight:600">Country, body, smells, price</small></button><button class="opt ${me && me.lvl === "proper" ? "on" : ""}" data-l="proper">🎓 Proper<br><small style="font-weight:600">Grape, region, oak, smells, price</small></button></div>
         <p class="muted" style="font-size:.85rem">Everyone learns the full story of each wine either way. You can switch any time.${ready ? " <b style='color:var(--gold)'>Your journal says you're ready for Proper!</b>" : ""}</p></div>
-      <button class="btn big gold" id="go">Join</button></div>`;
+      <button class="btn big gold" id="go">Join</button>${fsBtn("btn")}</div>`;
     let lvl = me && me.lvl === "proper" ? "proper" : "casual";
     $$("[data-l]").forEach(b => b.onclick = () => { lvl = b.dataset.l; $$("[data-l]").forEach(x => x.classList.toggle("on", x === b)); });
     const go = () => { const v = $("#nm").value.trim(); if (!v) return $("#nm").focus(); me = { name: v, lvl }; ss.set("wine_me", me); lastKey = ""; hello(); render(); };
@@ -819,7 +833,7 @@ async function phoneMain(codeRaw) {
   }
   function topBar() {
     const p = mine();
-    return `<div class="top"><h1 class="logo">Un<i>corked</i></h1><div class="row">${p && iPlay() ? `<span class="pill">⭐ ${p.score}</span>` : ""}<span class="pill">${HOST ? "🎩 Host" : esc(me ? me.name : "")}</span></div></div>`;
+    return `<div class="top"><h1 class="logo">Un<i>corked</i></h1><div class="row">${fsBtn("pill", true)}${p && iPlay() ? `<span class="pill">⭐ ${p.score}</span>` : ""}<span class="pill">${HOST ? "🎩 Host" : esc(me ? me.name : "")}</span></div></div>`;
   }
 
   // ---------- host: bottle check-in ----------
